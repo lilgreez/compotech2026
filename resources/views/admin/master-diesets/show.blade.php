@@ -286,10 +286,10 @@
                                 <th scope="col" class="px-6 py-4 font-semibold border-r border-gray-200">Category</th>
                                 <th scope="col" class="px-6 py-4 font-semibold border-r border-gray-200">Parts</th>
                                 <th scope="col" class="px-6 py-4 font-semibold border-r border-gray-200">Desc</th>
+                                <th scope="col" class="px-6 py-4 font-semibold text-center border-r border-gray-200 w-32">Part Stock</th>
                                 <th scope="col" class="px-6 py-4 font-semibold text-center border-r border-gray-200 w-20">Cavity</th>
                                 <th scope="col" class="px-6 py-4 font-semibold text-right border-r border-gray-200 w-32">Achieve Shoot</th>
                                 <th scope="col" class="px-6 py-4 font-semibold text-right border-r border-gray-200 w-32">Max Shoot</th>
-                                <th scope="col" class="px-6 py-4 font-semibold text-center border-r border-gray-200 w-32">Part Stock</th>
                                 <th scope="col" class="px-6 py-4 font-semibold text-center min-w-[150px]">Action</th>
                             </tr>
                         </thead>
@@ -313,11 +313,6 @@
                                             <span class="text-gray-700">{{ $part->name }}</span>
                                         </td>
                                         <td class="px-6 py-4 border-r border-gray-100 text-gray-600 truncate max-w-[200px]" title="{{ $part->description }}">{{ $part->description }}</td>
-                                        <td class="px-6 py-4 text-center border-r border-gray-100 font-medium text-gray-700 tabular-nums">
-                                            <span class="bg-gray-100 text-gray-800 text-xs font-semibold px-2.5 py-0.5 rounded border border-gray-200">{{ $part->cavity_number }}</span>
-                                        </td>
-                                        <td class="px-6 py-4 text-right border-r border-gray-100 font-bold text-blue-600 tabular-nums">{{ number_format($part->actual_shoot) }}</td>
-                                        <td class="px-6 py-4 text-right border-r border-gray-100 text-gray-600 tabular-nums">{{ number_format($part->max_shoot) }}</td>
                                         <td class="px-6 py-4 text-center border-r border-gray-100">
                                             @if($isLowStock)
                                                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-red-50 text-red-700 border border-red-200 tabular-nums">
@@ -330,6 +325,11 @@
                                                 </span>
                                             @endif
                                         </td>
+                                        <td class="px-6 py-4 text-center border-r border-gray-100 font-medium text-gray-700 tabular-nums">
+                                            <span class="bg-gray-100 text-gray-800 text-xs font-semibold px-2.5 py-0.5 rounded border border-gray-200">{{ $part->cavity_number }}</span>
+                                        </td>
+                                        <td class="px-6 py-4 text-right border-r border-gray-100 font-bold text-blue-600 tabular-nums">{{ number_format($part->actual_shoot) }}</td>
+                                        <td class="px-6 py-4 text-right border-r border-gray-100 text-gray-600 tabular-nums">{{ number_format($part->max_shoot) }}</td>
                                         
                                         <td class="px-6 py-4 text-center">
                                             <div class="flex justify-center space-x-2">
