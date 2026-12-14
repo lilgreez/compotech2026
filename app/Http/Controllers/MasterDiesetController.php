@@ -169,16 +169,21 @@ class MasterDiesetController extends Controller
             'parts.*.shoot' => 'required|integer|min:0',
         ]);
 
+        $partCodes = collect($request->parts)->pluck('code')->filter()->unique()->values();
+        $catalogStocks = $partCodes->isNotEmpty()
+            ? MasterPart::whereNull('dieset_id')->whereIn('part_code', $partCodes)->pluck('current_stock', 'part_code')
+            : collect();
+
         foreach ($request->parts as $partData) {
             $dieset->parts()->create([
                 'category' => $request->category,
                 'cavity_number' => $partData['cavity'],
                 'part_code' => $partData['code'],
                 'name' => $partData['name'],
-                'description' => $partData['desc'],
+                'description' => $partData['desc'] ?? null,
                 'actual_shoot' => $partData['shoot'],
                 'max_shoot' => 3000000,
-                'current_stock' => 0,
+                'current_stock' => (int) ($catalogStocks[$partData['code']] ?? 0),
                 'status' => 'active'
             ]);
         }

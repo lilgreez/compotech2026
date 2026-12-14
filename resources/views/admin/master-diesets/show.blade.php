@@ -256,7 +256,7 @@
                 <div class="bg-gray-50/50 border-b border-gray-200 px-6 py-4 flex justify-between items-center">
                     <div>
                         <h3 class="text-base font-bold text-gray-900">Daftar Komponen & Item Parts</h3>
-                        <p class="text-xs text-gray-500 mt-0.5">Konfigurasi part komponen, cavity per part, dan batas shoot maintenance</p>
+                        <p class="text-xs text-gray-500 mt-0.5">Konfigurasi part komponen, cavity per part, stok part, dan batas shoot maintenance</p>
                     </div>
                 </div>
                 
@@ -289,13 +289,18 @@
                                 <th scope="col" class="px-6 py-4 font-semibold text-center border-r border-gray-200 w-20">Cavity</th>
                                 <th scope="col" class="px-6 py-4 font-semibold text-right border-r border-gray-200 w-32">Achieve Shoot</th>
                                 <th scope="col" class="px-6 py-4 font-semibold text-right border-r border-gray-200 w-32">Max Shoot</th>
+                                <th scope="col" class="px-6 py-4 font-semibold text-center border-r border-gray-200 w-32">Part Stock</th>
                                 <th scope="col" class="px-6 py-4 font-semibold text-center min-w-[150px]">Action</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100">
                             @forelse($groupedParts as $category => $parts)
                                 @foreach($parts as $index => $part)
-                                    <tr class="bg-white hover:bg-blue-50/50 transition-colors group">
+                                    @php
+                                        $partStock = (int) ($part->current_stock ?? 0);
+                                        $isLowStock = $partStock <= 2;
+                                    @endphp
+                                    <tr class="{{ $isLowStock ? 'bg-red-50/50' : 'bg-white' }} hover:bg-blue-50/50 transition-colors group">
                                         @if($index === 0)
                                             <td class="px-6 py-4 font-bold text-gray-900 border-r border-gray-200 border-b-0 align-top bg-gray-50/80" rowspan="{{ count($parts) }}">
                                                 {{ $category }}
@@ -308,11 +313,23 @@
                                             <span class="text-gray-700">{{ $part->name }}</span>
                                         </td>
                                         <td class="px-6 py-4 border-r border-gray-100 text-gray-600 truncate max-w-[200px]" title="{{ $part->description }}">{{ $part->description }}</td>
-                                        <td class="px-6 py-4 text-center border-r border-gray-100 font-medium text-gray-700">
+                                        <td class="px-6 py-4 text-center border-r border-gray-100 font-medium text-gray-700 tabular-nums">
                                             <span class="bg-gray-100 text-gray-800 text-xs font-semibold px-2.5 py-0.5 rounded border border-gray-200">{{ $part->cavity_number }}</span>
                                         </td>
-                                        <td class="px-6 py-4 text-right border-r border-gray-100 font-bold text-indigo-600">{{ number_format($part->actual_shoot) }}</td>
-                                        <td class="px-6 py-4 text-right border-r border-gray-100 text-gray-600">{{ number_format($part->max_shoot) }}</td>
+                                        <td class="px-6 py-4 text-right border-r border-gray-100 font-bold text-blue-600 tabular-nums">{{ number_format($part->actual_shoot) }}</td>
+                                        <td class="px-6 py-4 text-right border-r border-gray-100 text-gray-600 tabular-nums">{{ number_format($part->max_shoot) }}</td>
+                                        <td class="px-6 py-4 text-center border-r border-gray-100">
+                                            @if($isLowStock)
+                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-red-50 text-red-700 border border-red-200 tabular-nums">
+                                                    {{ number_format($partStock) }} unit
+                                                    <span class="ml-1 text-[10px] uppercase font-bold text-red-600">(Kritis)</span>
+                                                </span>
+                                            @else
+                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
+                                                    {{ number_format($partStock) }} unit
+                                                </span>
+                                            @endif
+                                        </td>
                                         
                                         <td class="px-6 py-4 text-center">
                                             <div class="flex justify-center space-x-2">
@@ -331,7 +348,7 @@
                                 @endforeach
                             @empty
                                 <tr>
-                                    <td colspan="7" class="px-6 py-12 text-center">
+                                    <td colspan="8" class="px-6 py-12 text-center">
                                         <div class="flex flex-col items-center justify-center">
                                             <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-3">
                                                 <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
