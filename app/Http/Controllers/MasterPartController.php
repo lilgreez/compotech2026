@@ -118,15 +118,23 @@ class MasterPartController extends Controller
         }
 
         // Update Data Katalog Master
-        $part->update([
+        $newStock = (int) ($request->current_stock ?? 0);
+        $updatePayload = [
             'part_code' => trim($request->part_code),
             'name' => trim($request->name),
             'description' => $request->description ? trim($request->description) : trim($request->name),
-            'current_stock' => $request->current_stock ?? 0,
+            'current_stock' => $newStock,
             'max_shoot' => $request->max_shoot ?? 3000000,
             'item_notes' => $request->item_notes,
             'image_path' => $imagePath,
-        ]);
+        ];
+        if ($newStock > 2) {
+            $updatePayload['is_ordered'] = false;
+            $updatePayload['ordered_at'] = null;
+            $updatePayload['ordered_by'] = null;
+            $updatePayload['order_note'] = null;
+        }
+        $part->update($updatePayload);
 
         // Opsional sinkronisasi nama/deskripsi ke part yang terpasang di Mold
         MasterPart::whereNotNull('dieset_id')->where('part_code', $request->part_code)->update([

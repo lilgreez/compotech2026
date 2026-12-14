@@ -330,6 +330,13 @@
                                                 Aman (Safe)
                                             </span>
                                         @endif
+                                        @if($part->is_ordered && $part->current_stock <= 2)
+                                            <div class="mt-1">
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200" title="{{ $part->order_note }}">
+                                                    Dalam List Order
+                                                </span>
+                                            </div>
+                                        @endif
                                     </td>
 
                                     <!-- Stok Aktif -->

@@ -117,7 +117,18 @@ class PartsStockController extends Controller
         // 4. Kirim Email Notifikasi
         Mail::to($emails)->send(new LowStockMail($filePath));
 
-        return back()->with('success', "Laporan {$count} item spare part Low Stock berhasil dikirimkan ke Email Supervisor (" . implode(', ', $emails) . ")!");
+        // 5. Tandai item low stock sebagai masuk List Order agar reminder pop-up berhenti otomatis
+        MasterPart::where('current_stock', '<=', 2)
+            ->where('is_ordered', false)
+            ->update([
+                'is_ordered' => true,
+                'ordered_at' => now(),
+                'ordered_by' => auth()->id(),
+                'order_note' => 'Request Order SPV via Email',
+                'updated_at' => now(),
+            ]);
+
+        return back()->with('success', "Laporan {$count} item spare part Low Stock berhasil dikirimkan ke Email Supervisor (" . implode(', ', $emails) . ") dan ditandai masuk List Order!");
     }
 
     public function adjustStock(Request $request, $id)
@@ -129,7 +140,13 @@ class PartsStockController extends Controller
 
         $part = MasterPart::findOrFail($id);
         $oldStock = $part->current_stock;
-        $part->current_stock = $request->current_stock;
+        $part->current_stock = (int) $request->current_stock;
+        if ($part->current_stock > 2) {
+            $part->is_ordered = false;
+            $part->ordered_at = null;
+            $part->ordered_by = null;
+            $part->order_note = null;
+        }
         if ($request->adjustment_reason) {
             $timestamp = date('d/m/Y H:i');
             $part->item_notes = ($part->item_notes ? $part->item_notes . " | " : "") . "[Penyesuaian Stok: {$oldStock} -> {$part->current_stock} ({$request->adjustment_reason}) - {$timestamp}]";

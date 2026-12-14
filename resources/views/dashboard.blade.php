@@ -1,6 +1,23 @@
 <x-app-layout>
     <x-slot name="title">DAS - Dashboard</x-slot>
 
+    <div
+        x-data="criticalStockReminder({
+            userId: {{ (int) auth()->id() }},
+            initial: @js($criticalStockPayload),
+            endpoints: {
+                fetch: @js(route('dashboard.critical-alerts')),
+                reviseBase: @js(url('/dashboard/critical-stock-alerts')),
+                orderAll: @js(route('dashboard.critical-alerts.order-all')),
+                partsStock: @js(route('parts-stock.index', ['tab' => 'low'])),
+                moldStatusBase: @js(url('/mold-status'))
+            },
+            csrfToken: @js(csrf_token())
+        })"
+        x-init="init()"
+        @keydown.escape.window="if (isOpen) closeModal()"
+    >
+
     <!-- Operational Header Bar -->
     <div class="bg-white border-b border-gray-200 px-6 py-5">
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -20,6 +37,18 @@
 
             <!-- Quick Action Buttons -->
             <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+                <button
+                    type="button"
+                    x-show="unhandledCount > 0"
+                    x-cloak
+                    style="display: none;"
+                    @click="openModalManual()"
+                    class="px-3.5 py-2 bg-red-50 border border-red-200 text-red-700 rounded-lg text-xs font-semibold hover:bg-red-100 transition cursor-pointer inline-flex items-center gap-2"
+                >
+                    <svg class="w-4 h-4 text-red-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                    <span>Reminder Stok Kritis</span>
+                    <span class="px-1.5 py-0.5 rounded bg-red-600 text-white text-[11px] font-bold tabular-nums" x-text="unhandledCount"></span>
+                </button>
                 <a href="{{ route('repair-tickets.index') }}" class="px-3.5 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition shadow-sm inline-flex items-center">
                     <svg class="w-3.5 h-3.5 mr-1.5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
                     Ajukan Tiket Perbaikan
@@ -64,22 +93,35 @@
                 <div class="flex items-center justify-between">
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">Stok Suku Cadang</p>
-                        <h3 class="text-2xl font-bold {{ $lowStockParts > 0 ? 'text-red-600' : 'text-gray-900' }} mt-1 tabular-nums">
+                        <h3 class="text-2xl font-bold mt-1 tabular-nums" :class="lowStockTotal > 0 ? 'text-red-600' : 'text-gray-900'" x-text="formatNumber(lowStockTotal)">
                             {{ number_format($lowStockParts) }}
                         </h3>
                         <p class="text-xs text-gray-500 mt-1">
-                            <span class="{{ $lowStockParts > 0 ? 'text-red-700 font-semibold' : 'text-gray-500' }}">Kritis (<= 2 pcs)</span>, 
-                            <span class="text-emerald-700 font-semibold tabular-nums">{{ number_format($safeStockParts) }} Aman</span>
+                            <span :class="lowStockTotal > 0 ? 'text-red-700 font-semibold' : 'text-gray-500'">Kritis (≤ 2 pcs)</span>,
+                            <span class="text-emerald-700 font-semibold tabular-nums"><span x-text="formatNumber(safeStockTotal)">{{ number_format($safeStockParts) }}</span> Aman</span>
+                        </p>
+                        <p class="text-[11px] text-blue-700 font-medium mt-1 tabular-nums" x-show="orderedCount > 0" x-cloak style="display: none;">
+                            <span x-text="formatNumber(orderedCount)"></span> item sudah di List Order
                         </p>
                     </div>
-                    <div class="p-3 {{ $lowStockParts > 0 ? 'bg-red-50 text-red-600' : 'bg-gray-100 text-gray-500' }} rounded-lg">
+                    <div class="p-3 rounded-lg" :class="lowStockTotal > 0 ? 'bg-red-50 text-red-600' : 'bg-gray-100 text-gray-500'">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
                     </div>
                 </div>
-                <div class="mt-4 pt-3 border-t border-gray-100">
+                <div class="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
                     <a href="{{ route('parts-stock.index', ['tab' => 'low']) }}" class="text-xs font-semibold {{ $lowStockParts > 0 ? 'text-red-600 hover:text-red-800' : 'text-blue-600 hover:text-blue-800' }} inline-flex items-center">
                         Cek Daftar Stok Kritis <svg class="w-3 h-3 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                     </a>
+                    <button
+                        type="button"
+                        x-show="unhandledCount > 0"
+                        x-cloak
+                        style="display: none;"
+                        @click="openModalManual()"
+                        class="text-[11px] font-semibold text-gray-600 hover:text-blue-600 cursor-pointer transition"
+                    >
+                        Buka Pop-up
+                    </button>
                 </div>
             </div>
 
@@ -358,8 +400,590 @@
 
     </div>
 
-    <!-- Micro-Script: Realtime Clock (Native, Lightweight) -->
+    <!-- Interactive Reminder Pop-up: Item Stok Kritis (Auto setiap 3 Jam) -->
+    <div
+        x-show="isOpen"
+        x-cloak
+        style="display: none;"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="critical-stock-modal-title"
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60"
+        x-transition:enter="transition ease-out duration-200"
+        x-transition:enter-start="opacity-0"
+        x-transition:enter-end="opacity-100"
+        x-transition:leave="transition ease-in duration-150"
+        x-transition:leave-start="opacity-100"
+        x-transition:leave-end="opacity-0"
+        @click.self="closeModal()"
+    >
+        <div
+            class="bg-white border border-gray-200 rounded-xl shadow-lg w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden"
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0 translate-y-2 scale-95"
+            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+            x-transition:leave-end="opacity-0 translate-y-2 scale-95"
+        >
+            <!-- Modal Header -->
+            <div class="px-6 py-4 bg-white border-b border-gray-200 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3.5 min-w-0">
+                    <div class="p-2.5 rounded-lg shrink-0" :class="unhandledCount > 0 ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-emerald-50 text-emerald-600 border border-emerald-200'">
+                        <svg x-show="unhandledCount > 0" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                        </svg>
+                        <svg x-show="unhandledCount === 0" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 id="critical-stock-modal-title" class="text-base sm:text-lg font-bold text-gray-900">
+                                Pengingat Stok Spare Part Kritis
+                            </h2>
+                            <span
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold tabular-nums border"
+                                :class="unhandledCount > 0 ? 'bg-red-50 text-red-700 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'"
+                                x-text="unhandledCount > 0 ? `${formatNumber(unhandledCount)} Item Belum Ditangani` : 'Semua Tertangani'"
+                            ></span>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1">
+                            Reminder otomatis setiap 3 jam. Item akan berhenti muncul setelah stok direvisi (&gt; 2 unit) atau dimasukkan ke List Order.
+                        </p>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    @click="closeModal()"
+                    aria-label="Tutup pengingat stok kritis"
+                    class="w-10 h-10 rounded-lg border border-gray-200 text-gray-500 hover:text-gray-800 hover:bg-gray-50 flex items-center justify-center shrink-0 cursor-pointer transition"
+                >
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Feedback Banner -->
+            <div x-show="feedbackMessage" x-cloak style="display: none;" class="px-6 py-2.5 border-b text-xs font-medium flex items-center justify-between gap-3" :class="feedbackType === 'error' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'">
+                <span x-text="feedbackMessage"></span>
+                <button type="button" @click="feedbackMessage = ''" class="text-current opacity-70 hover:opacity-100 cursor-pointer font-bold">Tutup</button>
+            </div>
+
+            <!-- Filter & Summary Toolbar -->
+            <div x-show="unhandledCount > 0" class="px-6 py-3.5 bg-slate-50 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="relative flex-1 max-w-md">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    </div>
+                    <input
+                        type="text"
+                        x-model="search"
+                        @input="visibleLimit = 30"
+                        placeholder="Cari kode part, nama part, atau mold..."
+                        class="w-full pl-9 pr-3 py-2 text-xs bg-white border border-gray-300 rounded-lg text-gray-900 focus:ring-blue-500 focus:border-blue-500"
+                    >
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="inline-flex rounded-lg border border-gray-300 bg-white p-0.5 text-xs">
+                        <button type="button" @click="stockFilter = 'all'; visibleLimit = 30" class="px-2.5 py-1.5 rounded-md font-semibold cursor-pointer transition" :class="stockFilter === 'all' ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-50'">
+                            Semua (<span class="tabular-nums" x-text="items.length"></span>)
+                        </button>
+                        <button type="button" @click="stockFilter = 'zero'; visibleLimit = 30" class="px-2.5 py-1.5 rounded-md font-semibold cursor-pointer transition" :class="stockFilter === 'zero' ? 'bg-red-600 text-white' : 'text-gray-600 hover:bg-gray-50'">
+                            Habis 0 (<span class="tabular-nums" x-text="zeroStockCount"></span>)
+                        </button>
+                        <button type="button" @click="stockFilter = 'one_two'; visibleLimit = 30" class="px-2.5 py-1.5 rounded-md font-semibold cursor-pointer transition" :class="stockFilter === 'one_two' ? 'bg-amber-600 text-white' : 'text-gray-600 hover:bg-gray-50'">
+                            1-2 Unit (<span class="tabular-nums" x-text="oneTwoStockCount"></span>)
+                        </button>
+                    </div>
+
+                    <button
+                        type="button"
+                        @click="refreshAlerts()"
+                        :disabled="isLoading"
+                        class="px-3 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1.5 transition"
+                        title="Muat ulang status stok terbaru"
+                    >
+                        <svg class="w-3.5 h-3.5" :class="isLoading ? 'animate-spin' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        <span x-text="isLoading ? 'Memuat...' : 'Refresh'"></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Modal Body (Scrollable List / Empty State) -->
+            <div class="flex-1 overflow-y-auto bg-white">
+                <!-- Resolved / Empty State -->
+                <template x-if="unhandledCount === 0">
+                    <div class="px-6 py-12 text-center max-w-md mx-auto">
+                        <div class="w-12 h-12 mx-auto rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mb-3">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-sm font-bold text-gray-900">Semua Item Stok Kritis Sudah Ditangani</h3>
+                        <p class="text-xs text-gray-500 mt-1.5">
+                            Seluruh spare part kritis telah direvisi stoknya (&gt; 2 unit) atau dimasukkan ke List Order. Pop-up pengingat otomatis tidak akan muncul lagi selama tidak ada item kritis baru.
+                        </p>
+                    </div>
+                </template>
+
+                <!-- Search Empty State -->
+                <template x-if="unhandledCount > 0 && filteredItems.length === 0">
+                    <div class="px-6 py-10 text-center">
+                        <p class="text-sm font-semibold text-gray-700">Tidak ada item yang cocok dengan filter pencarian.</p>
+                        <button type="button" @click="search = ''; stockFilter = 'all'" class="mt-2 px-3 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer">
+                            Reset Filter
+                        </button>
+                    </div>
+                </template>
+
+                <!-- Items List -->
+                <div x-show="unhandledCount > 0 && filteredItems.length > 0" class="divide-y divide-gray-100">
+                    <template x-for="item in visibleItems" :key="item.id">
+                        <div class="px-6 py-3.5 hover:bg-slate-50/80 transition">
+                            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                                <!-- Part Details -->
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 tabular-nums" x-text="item.part_code"></span>
+                                        <span class="text-sm font-semibold text-gray-900 truncate" x-text="item.name"></span>
+                                    </div>
+                                    <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+                                        <span>Kategori: <strong class="text-gray-700" x-text="item.category"></strong></span>
+                                        <template x-if="item.mold_name">
+                                            <span>
+                                                Mold: <strong class="text-gray-700" x-text="item.mold_name"></strong>
+                                                <template x-if="item.cavity_number">
+                                                    <span class="text-gray-400" x-text="` (Cavity ${item.cavity_number})`"></span>
+                                                </template>
+                                            </span>
+                                        </template>
+                                        <template x-if="!item.mold_name">
+                                            <span class="text-gray-400">Katalog Master Parts</span>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                <!-- Stock Badge + Actions -->
+                                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                    <span
+                                        class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold tabular-nums border"
+                                        :class="item.current_stock <= 0 ? 'bg-red-100 text-red-800 border-red-300' : 'bg-red-50 text-red-700 border-red-200'"
+                                        x-text="`${item.current_stock} unit`"
+                                    ></span>
+
+                                    <template x-if="canManageStock">
+                                        <div class="flex items-center gap-2">
+                                            <button
+                                                type="button"
+                                                @click="toggleRevise(item)"
+                                                :disabled="busyId === item.id || isBulkOrdering"
+                                                class="px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition"
+                                                :class="editingId === item.id ? 'bg-slate-800 border-slate-800 text-white' : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'"
+                                            >
+                                                Revisi Stok
+                                            </button>
+                                            <button
+                                                type="button"
+                                                @click="markAsOrdered(item)"
+                                                :disabled="busyId === item.id || isBulkOrdering"
+                                                class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition inline-flex items-center gap-1"
+                                            >
+                                                <span x-text="busyId === item.id && busyAction === 'order' ? 'Menyimpan...' : 'Masuk List Order'"></span>
+                                            </button>
+                                        </div>
+                                    </template>
+
+                                    <template x-if="!canManageStock && item.dieset_id">
+                                        <a
+                                            :href="`${endpoints.moldStatusBase}/${item.dieset_id}`"
+                                            class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 text-xs font-semibold transition"
+                                        >
+                                            Lihat Mold
+                                        </a>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <!-- Inline Revise Stock Form -->
+                            <div
+                                x-show="editingId === item.id"
+                                x-cloak
+                                style="display: none;"
+                                class="mt-3 p-3 rounded-lg bg-slate-50 border border-gray-200 flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5"
+                            >
+                                <div class="w-full sm:w-32">
+                                    <label class="block text-[11px] font-semibold text-gray-600 mb-1">Stok Baru (Unit)</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        x-model.number="reviseStockValue"
+                                        class="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-300 rounded-lg tabular-nums font-semibold focus:ring-blue-500 focus:border-blue-500"
+                                    >
+                                </div>
+                                <div class="flex-1">
+                                    <label class="block text-[11px] font-semibold text-gray-600 mb-1">Catatan Revisi (Opsional)</label>
+                                    <input
+                                        type="text"
+                                        x-model="reviseReason"
+                                        placeholder="Contoh: Restock gudang / stock opname"
+                                        class="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                                    >
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <button
+                                        type="button"
+                                        @click="submitRevise(item)"
+                                        :disabled="busyId === item.id"
+                                        class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition"
+                                    >
+                                        <span x-text="busyId === item.id && busyAction === 'revise' ? 'Menyimpan...' : 'Simpan Revisi'"></span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="editingId = null"
+                                        class="px-3 py-1.5 bg-white border border-gray-300 text-gray-600 hover:bg-gray-50 rounded-lg text-xs font-semibold cursor-pointer transition"
+                                    >
+                                        Batal
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Load More Button -->
+                    <div x-show="filteredItems.length > visibleLimit" class="px-6 py-3 bg-gray-50 text-center">
+                        <button
+                            type="button"
+                            @click="visibleLimit += 30"
+                            class="px-4 py-1.5 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 rounded-lg text-xs font-semibold cursor-pointer transition"
+                        >
+                            Tampilkan 30 item berikutnya (tersisa <span class="tabular-nums" x-text="filteredItems.length - visibleLimit"></span>)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-6 py-4 bg-gray-50 border-t border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="text-xs text-gray-500">
+                    <span x-show="unhandledCount > 0">
+                        Menutup pop-up menunda pengingat selama <strong class="text-gray-700">3 jam</strong>.
+                        <span x-show="orderedCount > 0" class="text-blue-700 font-medium">
+                            (<span class="tabular-nums" x-text="formatNumber(orderedCount)"></span> item sudah di List Order)
+                        </span>
+                    </span>
+                    <span x-show="unhandledCount === 0" class="text-emerald-700 font-medium">
+                        Pengingat otomatis berhenti sampai ditemukan stok kritis baru.
+                    </span>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                    <template x-if="canManageStock && unhandledCount > 0">
+                        <div class="inline-flex items-center gap-2">
+                            <button
+                                type="button"
+                                x-show="!confirmOrderAll"
+                                @click="confirmOrderAll = true"
+                                :disabled="isBulkOrdering"
+                                class="px-3.5 py-2 bg-white border border-blue-300 text-blue-700 hover:bg-blue-50 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50 transition"
+                            >
+                                Masukkan Semua ke List Order
+                            </button>
+                            <div x-show="confirmOrderAll" x-cloak style="display: none;" class="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1">
+                                <span class="text-[11px] font-semibold text-blue-800">Tandai semua (<span class="tabular-nums" x-text="unhandledCount"></span>) masuk order?</span>
+                                <button
+                                    type="button"
+                                    @click="markAllOrdered()"
+                                    :disabled="isBulkOrdering"
+                                    class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                                >
+                                    <span x-text="isBulkOrdering ? 'Memproses...' : 'Ya, Proses'"></span>
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="confirmOrderAll = false"
+                                    class="px-2 py-1 text-gray-600 hover:text-gray-900 text-[11px] font-semibold cursor-pointer"
+                                >
+                                    Batal
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+
+                    <template x-if="canManageStock">
+                        <a :href="endpoints.partsStock" class="px-3.5 py-2 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 rounded-lg text-xs font-semibold transition">
+                            Buka Parts Stock
+                        </a>
+                    </template>
+
+                    <button
+                        type="button"
+                        @click="closeModal()"
+                        class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold cursor-pointer transition"
+                    >
+                        <span x-text="unhandledCount > 0 ? 'Tutup (Ingatkan 3 Jam Lagi)' : 'Tutup'"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    </div>
+
+    <!-- Micro-Script: Realtime Clock & 3-Hour Critical Stock Reminder -->
     <script>
+        function criticalStockReminder(config) {
+            const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
+            const storageKey = `das_critical_stock_next_at_u${config.userId}`;
+
+            return {
+                isOpen: false,
+                isLoading: false,
+                isBulkOrdering: false,
+                confirmOrderAll: false,
+                endpoints: config.endpoints,
+                csrfToken: config.csrfToken,
+
+                items: config.initial.items || [],
+                unhandledCount: Number(config.initial.unhandled_count || 0),
+                orderedCount: Number(config.initial.ordered_count || 0),
+                lowStockTotal: Number(config.initial.low_stock_total || 0),
+                safeStockTotal: Number(config.initial.safe_stock_total || 0),
+                canManageStock: Boolean(config.initial.can_manage_stock),
+
+                search: '',
+                stockFilter: 'all',
+                visibleLimit: 30,
+
+                editingId: null,
+                reviseStockValue: 3,
+                reviseReason: '',
+                busyId: null,
+                busyAction: null,
+
+                feedbackMessage: '',
+                feedbackType: 'success',
+                timerId: null,
+
+                get zeroStockCount() {
+                    return this.items.filter(i => i.current_stock <= 0).length;
+                },
+
+                get oneTwoStockCount() {
+                    return this.items.filter(i => i.current_stock > 0 && i.current_stock <= 2).length;
+                },
+
+                get filteredItems() {
+                    const q = this.search.trim().toLowerCase();
+                    return this.items.filter(item => {
+                        if (this.stockFilter === 'zero' && item.current_stock > 0) return false;
+                        if (this.stockFilter === 'one_two' && (item.current_stock <= 0 || item.current_stock > 2)) return false;
+                        if (!q) return true;
+                        const haystack = [
+                            item.part_code,
+                            item.name,
+                            item.category,
+                            item.mold_name,
+                            item.kode_mold
+                        ].filter(Boolean).join(' ').toLowerCase();
+                        return haystack.includes(q);
+                    });
+                },
+
+                get visibleItems() {
+                    return this.filteredItems.slice(0, this.visibleLimit);
+                },
+
+                formatNumber(val) {
+                    return new Intl.NumberFormat('en-US').format(Number(val || 0));
+                },
+
+                init() {
+                    if (this.unhandledCount === 0) {
+                        localStorage.removeItem(storageKey);
+                    } else {
+                        const nextAt = Number(localStorage.getItem(storageKey) || 0);
+                        if (!nextAt || Date.now() >= nextAt) {
+                            this.isOpen = true;
+                        }
+                    }
+
+                    // Cek otomatis setiap 60 detik saat halaman Dashboard tetap terbuka
+                    this.timerId = setInterval(() => {
+                        if (this.isOpen) return;
+                        const nextAt = Number(localStorage.getItem(storageKey) || 0);
+                        if (nextAt > 0 && Date.now() >= nextAt) {
+                            this.refreshAlerts(true);
+                        }
+                    }, 60 * 1000);
+                },
+
+                openModalManual() {
+                    this.feedbackMessage = '';
+                    this.confirmOrderAll = false;
+                    this.isOpen = true;
+                },
+
+                closeModal() {
+                    this.isOpen = false;
+                    this.editingId = null;
+                    this.confirmOrderAll = false;
+                    if (this.unhandledCount > 0) {
+                        localStorage.setItem(storageKey, String(Date.now() + THREE_HOURS_MS));
+                    } else {
+                        localStorage.removeItem(storageKey);
+                    }
+                },
+
+                applyPayload(payload) {
+                    this.items = payload.items || [];
+                    this.unhandledCount = Number(payload.unhandled_count || 0);
+                    this.orderedCount = Number(payload.ordered_count || 0);
+                    this.lowStockTotal = Number(payload.low_stock_total || 0);
+                    this.safeStockTotal = Number(payload.safe_stock_total || 0);
+                    this.canManageStock = Boolean(payload.can_manage_stock);
+
+                    if (this.unhandledCount === 0) {
+                        localStorage.removeItem(storageKey);
+                        this.confirmOrderAll = false;
+                    }
+                },
+
+                async refreshAlerts(autoOpenIfCritical = false) {
+                    this.isLoading = true;
+                    try {
+                        const res = await fetch(this.endpoints.fetch, {
+                            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                        });
+                        if (!res.ok) throw new Error('Gagal memuat data stok kritis.');
+                        const payload = await res.json();
+                        this.applyPayload(payload);
+                        if (autoOpenIfCritical && this.unhandledCount > 0) {
+                            this.isOpen = true;
+                        }
+                    } catch (e) {
+                        if (!autoOpenIfCritical) {
+                            this.feedbackType = 'error';
+                            this.feedbackMessage = e.message || 'Terjadi kesalahan saat menyegarkan data.';
+                        }
+                    } finally {
+                        this.isLoading = false;
+                    }
+                },
+
+                toggleRevise(item) {
+                    if (this.editingId === item.id) {
+                        this.editingId = null;
+                        return;
+                    }
+                    this.editingId = item.id;
+                    this.reviseStockValue = Math.max(3, Number(item.current_stock || 0) + 1);
+                    this.reviseReason = '';
+                },
+
+                async submitRevise(item) {
+                    if (this.reviseStockValue === '' || Number(this.reviseStockValue) < 0) {
+                        this.feedbackType = 'error';
+                        this.feedbackMessage = 'Masukkan angka stok yang valid (>= 0).';
+                        return;
+                    }
+
+                    this.busyId = item.id;
+                    this.busyAction = 'revise';
+                    this.feedbackMessage = '';
+                    try {
+                        const res = await fetch(`${this.endpoints.reviseBase}/${item.id}/revise`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': this.csrfToken,
+                                'X-Requested-With': 'XMLHttpRequest'
+                            },
+                            body: JSON.stringify({
+                                current_stock: Number(this.reviseStockValue),
+                                adjustment_reason: this.reviseReason
+                            })
+                        });
+                        const json = await res.json();
+                        if (!res.ok) throw new Error(json.message || 'Gagal merevisi stok.');
+                        this.applyPayload(json.data);
+                        this.editingId = null;
+                        this.feedbackType = 'success';
+                        this.feedbackMessage = json.message;
+                    } catch (e) {
+                        this.feedbackType = 'error';
+                        this.feedbackMessage = e.message || 'Gagal menyimpan revisi stok.';
+                    } finally {
+                        this.busyId = null;
+                        this.busyAction = null;
+                    }
+                },
+
+                async markAsOrdered(item) {
+                    this.busyId = item.id;
+                    this.busyAction = 'order';
+                    this.feedbackMessage = '';
+                    try {
+                        const res = await fetch(`${this.endpoints.reviseBase}/${item.id}/order`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': this.csrfToken,
+                                'X-Requested-With': 'XMLHttpRequest'
+                            },
+                            body: JSON.stringify({})
+                        });
+                        const json = await res.json();
+                        if (!res.ok) throw new Error(json.message || 'Gagal memasukkan item ke List Order.');
+                        this.applyPayload(json.data);
+                        if (this.editingId === item.id) this.editingId = null;
+                        this.feedbackType = 'success';
+                        this.feedbackMessage = json.message;
+                    } catch (e) {
+                        this.feedbackType = 'error';
+                        this.feedbackMessage = e.message || 'Gagal memasukkan item ke List Order.';
+                    } finally {
+                        this.busyId = null;
+                        this.busyAction = null;
+                    }
+                },
+
+                async markAllOrdered() {
+                    this.isBulkOrdering = true;
+                    this.feedbackMessage = '';
+                    try {
+                        const res = await fetch(this.endpoints.orderAll, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': this.csrfToken,
+                                'X-Requested-With': 'XMLHttpRequest'
+                            },
+                            body: JSON.stringify({})
+                        });
+                        const json = await res.json();
+                        if (!res.ok) throw new Error(json.message || 'Gagal memproses List Order massal.');
+                        this.applyPayload(json.data);
+                        this.confirmOrderAll = false;
+                        this.feedbackType = 'success';
+                        this.feedbackMessage = json.message;
+                    } catch (e) {
+                        this.feedbackType = 'error';
+                        this.feedbackMessage = e.message || 'Gagal memproses List Order massal.';
+                    } finally {
+                        this.isBulkOrdering = false;
+                    }
+                }
+            };
+        }
+
         document.addEventListener("DOMContentLoaded", function() {
             function updateClock() {
                 const now = new Date();

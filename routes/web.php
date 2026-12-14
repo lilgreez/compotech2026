@@ -27,6 +27,12 @@ Route::middleware(['auth'])->group(function () {
     // MODUL 1 & 2: DASHBOARD & PROFILE ROUTES (Semua Role)
     // =========================================================
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/critical-stock-alerts', [DashboardController::class, 'criticalStockAlerts'])->name('dashboard.critical-alerts');
+    Route::middleware([RoleMiddleware::class . ':Admin,Supervisor'])->group(function () {
+        Route::post('/dashboard/critical-stock-alerts/{id}/revise', [DashboardController::class, 'reviseCriticalStock'])->name('dashboard.critical-alerts.revise');
+        Route::post('/dashboard/critical-stock-alerts/{id}/order', [DashboardController::class, 'markPartOrdered'])->name('dashboard.critical-alerts.order');
+        Route::post('/dashboard/critical-stock-alerts/order-all', [DashboardController::class, 'markAllPartsOrdered'])->name('dashboard.critical-alerts.order-all');
+    });
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
