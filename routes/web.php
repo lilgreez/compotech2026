@@ -9,6 +9,7 @@ use App\Http\Controllers\MasterInspectionController;
 use App\Http\Controllers\InspectionController;
 use App\Http\Controllers\DiesetStatusController;
 use App\Http\Controllers\PartsStockController;
+use App\Http\Controllers\PartOrderController;
 use App\Http\Controllers\OperatorController;
 use App\Http\Controllers\EmailReportController;
 use App\Http\Controllers\RbacController;
@@ -60,13 +61,20 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // =========================================================
-    // MODUL 5: PARTS STOCK & EMAIL NOTIFIKASI (ADM, SPV)
+    // MODUL 5: PARTS STOCK, LIST ORDER & EMAIL NOTIFIKASI (ADM, SPV)
     // =========================================================
     Route::middleware([RoleMiddleware::class . ':Admin,Supervisor'])->group(function () {
         Route::get('/parts-stock', [PartsStockController::class, 'index'])->name('parts-stock.index');
         Route::get('/parts-stock/export', [PartsStockController::class, 'exportExcel'])->name('parts-stock.export');
         Route::post('/parts-stock/mail-spv', [PartsStockController::class, 'mailToSpv'])->name('parts-stock.mail');
         Route::post('/parts-stock/{id}/adjust', [PartsStockController::class, 'adjustStock'])->name('parts-stock.adjust');
+
+        // List Order Spare Parts (CRUD + Penerimaan Barang)
+        Route::get('/part-orders', [PartOrderController::class, 'index'])->name('part-orders.index');
+        Route::post('/part-orders', [PartOrderController::class, 'store'])->name('part-orders.store');
+        Route::put('/part-orders/{partOrder}', [PartOrderController::class, 'update'])->name('part-orders.update');
+        Route::post('/part-orders/{partOrder}/receive', [PartOrderController::class, 'receive'])->name('part-orders.receive');
+        Route::delete('/part-orders/{partOrder}', [PartOrderController::class, 'destroy'])->name('part-orders.destroy');
     });
 
     // =========================================================

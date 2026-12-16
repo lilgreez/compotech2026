@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\MasterDieset;
 use App\Models\MasterPart;
+use App\Models\PartOrder;
 use App\Models\InspectionHistory;
 use App\Models\RepairTicket;
 use App\Models\MoldRequest;
@@ -146,23 +147,43 @@ class DashboardController extends Controller
     {
         $validated = $request->validate([
             'order_note' => 'nullable|string|max:255',
+            'order_qty' => 'nullable|integer|min:1|max:100000',
         ]);
 
         $part = MasterPart::findOrFail($id);
         $note = trim((string) ($validated['order_note'] ?? ''));
+        $orderQty = (int) ($validated['order_qty'] ?? 5);
 
-        $part->is_ordered = true;
-        $part->ordered_at = now();
-        $part->ordered_by = $request->user()?->id;
-        $part->order_note = $note !== '' ? $note : 'Masuk List Order dari Reminder Dashboard';
+        $order = DB::transaction(function () use ($part, $note, $orderQty, $request) {
+            $existingActive = PartOrder::where('master_part_id', $part->id)
+                ->whereIn('status', ['Requested', 'Ordered'])
+                ->first();
 
-        $timestamp = now()->format('d/m/Y H:i');
-        $noteEntry = "[Masuk List Order" . ($note !== '' ? ": {$note}" : '') . " - {$timestamp}]";
-        $part->item_notes = ($part->item_notes ? $part->item_notes . ' | ' : '') . $noteEntry;
-        $part->save();
+            if (!$existingActive) {
+                $existingActive = PartOrder::create([
+                    'order_number' => PartOrder::generateOrderNumber(),
+                    'master_part_id' => $part->id,
+                    'order_qty' => $orderQty,
+                    'stock_at_order' => (int) $part->current_stock,
+                    'priority' => ((int) $part->current_stock <= 0) ? 'Urgent' : 'High',
+                    'status' => 'Requested',
+                    'notes' => $note !== '' ? $note : 'Masuk List Order dari Reminder Dashboard',
+                    'requested_by' => $request->user()?->id,
+                ]);
+            }
+
+            $timestamp = now()->format('d/m/Y H:i');
+            $noteEntry = "[Masuk List Order {$existingActive->order_number}" . ($note !== '' ? ": {$note}" : '') . " - {$timestamp}]";
+            $part->item_notes = ($part->item_notes ? $part->item_notes . ' | ' : '') . $noteEntry;
+            $part->save();
+
+            PartOrder::syncPartOrderedFlag($part->id);
+
+            return $existingActive;
+        });
 
         return response()->json([
-            'message' => "{$part->part_code} ({$part->name}) berhasil dimasukkan ke List Order.",
+            'message' => "{$part->part_code} ({$part->name}) berhasil dimasukkan ke List Order ({$order->order_number}).",
             'data' => $this->buildCriticalStockPayload(),
         ]);
     }
@@ -188,7 +209,46 @@ class DashboardController extends Controller
                 $query->whereIn('id', $validated['part_ids']);
             }
 
-            return $query->update([
+            $parts = $query->get(['id', 'current_stock']);
+            if ($parts->isEmpty()) {
+                return 0;
+            }
+
+            $existingActiveIds = PartOrder::whereIn('master_part_id', $parts->pluck('id'))
+                ->whereIn('status', ['Requested', 'Ordered'])
+                ->pluck('master_part_id')
+                ->flip();
+
+            $prefix = 'ORD-' . $now->format('Ymd') . '-';
+            $latest = PartOrder::withTrashed()
+                ->where('order_number', 'like', $prefix . '%')
+                ->orderByDesc('id')
+                ->value('order_number');
+            $nextSeq = $latest ? ((int) substr($latest, strlen($prefix)) + 1) : 1;
+
+            $insertRows = [];
+            foreach ($parts as $part) {
+                if (!$existingActiveIds->has($part->id)) {
+                    $insertRows[] = [
+                        'order_number' => $prefix . str_pad((string) $nextSeq++, 4, '0', STR_PAD_LEFT),
+                        'master_part_id' => $part->id,
+                        'order_qty' => 5,
+                        'stock_at_order' => (int) $part->current_stock,
+                        'priority' => ((int) $part->current_stock <= 0) ? 'Urgent' : 'High',
+                        'status' => 'Requested',
+                        'notes' => $orderNoteText,
+                        'requested_by' => $userId,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+            }
+
+            foreach (array_chunk($insertRows, 100) as $chunk) {
+                DB::table('part_orders')->insert($chunk);
+            }
+
+            return MasterPart::whereIn('id', $parts->pluck('id'))->update([
                 'is_ordered' => true,
                 'ordered_at' => $now,
                 'ordered_by' => $userId,

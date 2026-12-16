@@ -60,6 +60,13 @@
                 <span class="text-sm font-medium">Parts Stock</span>
             </a>
 
+            @if(auth()->check() && (auth()->user()->hasRole('Admin') || auth()->user()->hasRole('Supervisor')))
+            <a href="{{ route('part-orders.index') }}" class="{{ request()->routeIs('part-orders.*') ? 'bg-[#32394e] text-white border-l-4 border-blue-500' : 'hover:bg-[#32394e] hover:text-white border-l-4 border-transparent' }} flex items-center px-3 py-2.5 rounded-r-md transition-colors mt-1">
+                <svg class="w-5 h-5 mr-3 {{ request()->routeIs('part-orders.*') ? 'text-blue-500' : 'text-gray-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                <span class="text-sm font-medium">List Order</span>
+            </a>
+            @endif
+
             <!-- Dropdown Master -->
             @php
                 $isMasterActive = request()->routeIs('master-diesets.*') || request()->routeIs('master-parts.*') || request()->routeIs('master-inspections.*');

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\MasterPart;
+use App\Models\PartOrder;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use App\Exports\LowStockExport;
@@ -117,16 +118,60 @@ class PartsStockController extends Controller
         // 4. Kirim Email Notifikasi
         Mail::to($emails)->send(new LowStockMail($filePath));
 
-        // 5. Tandai item low stock sebagai masuk List Order agar reminder pop-up berhenti otomatis
-        MasterPart::where('current_stock', '<=', 2)
-            ->where('is_ordered', false)
-            ->update([
+        // 5. Catat ke tabel part_orders & tandai is_ordered = true agar reminder pop-up berhenti otomatis
+        DB::transaction(function () {
+            $now = now();
+            $userId = auth()->id();
+            $unhandled = MasterPart::where('current_stock', '<=', 2)
+                ->where('is_ordered', false)
+                ->get(['id', 'current_stock']);
+
+            if ($unhandled->isEmpty()) {
+                return;
+            }
+
+            $existingActiveIds = PartOrder::whereIn('master_part_id', $unhandled->pluck('id'))
+                ->whereIn('status', ['Requested', 'Ordered'])
+                ->pluck('master_part_id')
+                ->flip();
+
+            $prefix = 'ORD-' . $now->format('Ymd') . '-';
+            $latest = PartOrder::withTrashed()
+                ->where('order_number', 'like', $prefix . '%')
+                ->orderByDesc('id')
+                ->value('order_number');
+            $nextSeq = $latest ? ((int) substr($latest, strlen($prefix)) + 1) : 1;
+
+            $rows = [];
+            foreach ($unhandled as $part) {
+                if (!$existingActiveIds->has($part->id)) {
+                    $rows[] = [
+                        'order_number' => $prefix . str_pad((string) $nextSeq++, 4, '0', STR_PAD_LEFT),
+                        'master_part_id' => $part->id,
+                        'order_qty' => 5,
+                        'stock_at_order' => (int) $part->current_stock,
+                        'priority' => ((int) $part->current_stock <= 0) ? 'Urgent' : 'High',
+                        'status' => 'Requested',
+                        'notes' => 'Request Order SPV via Email',
+                        'requested_by' => $userId,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+            }
+
+            foreach (array_chunk($rows, 100) as $chunk) {
+                DB::table('part_orders')->insert($chunk);
+            }
+
+            MasterPart::whereIn('id', $unhandled->pluck('id'))->update([
                 'is_ordered' => true,
-                'ordered_at' => now(),
-                'ordered_by' => auth()->id(),
+                'ordered_at' => $now,
+                'ordered_by' => $userId,
                 'order_note' => 'Request Order SPV via Email',
-                'updated_at' => now(),
+                'updated_at' => $now,
             ]);
+        });
 
         return back()->with('success', "Laporan {$count} item spare part Low Stock berhasil dikirimkan ke Email Supervisor (" . implode(', ', $emails) . ") dan ditandai masuk List Order!");
     }

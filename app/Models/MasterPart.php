@@ -58,4 +58,9 @@ class MasterPart extends Model
     {
         return $this->belongsTo(User::class, 'ordered_by');
     }
+
+    public function partOrders()
+    {
+        return $this->hasMany(PartOrder::class, 'master_part_id');
+    }
 }

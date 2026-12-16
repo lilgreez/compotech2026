@@ -10,6 +10,7 @@
                 reviseBase: @js(url('/dashboard/critical-stock-alerts')),
                 orderAll: @js(route('dashboard.critical-alerts.order-all')),
                 partsStock: @js(route('parts-stock.index', ['tab' => 'low'])),
+                partOrders: @js(route('part-orders.index')),
                 moldStatusBase: @js(url('/mold-status'))
             },
             csrfToken: @js(csrf_token())
@@ -108,7 +109,9 @@
                             <span class="text-emerald-700 font-semibold tabular-nums"><span x-text="formatNumber(safeStockTotal)">{{ number_format($safeStockParts) }}</span> Aman</span>
                         </p>
                         <p class="text-[11px] text-blue-700 font-medium mt-1 tabular-nums" x-show="orderedCount > 0" x-cloak style="display: none;">
-                            <span x-text="formatNumber(orderedCount)"></span> item sudah di List Order
+                            <a :href="endpoints.partOrders" class="hover:underline">
+                                <span x-text="formatNumber(orderedCount)"></span> item sudah di List Order →
+                            </a>
                         </p>
                     </div>
                     <div class="p-3 rounded-lg" :class="lowStockTotal > 0 ? 'bg-red-50 text-red-600' : 'bg-gray-100 text-gray-500'">
@@ -679,9 +682,9 @@
                 <div class="text-xs text-gray-500">
                     <span x-show="unhandledCount > 0">
                         Menutup pop-up menunda pengingat selama <strong class="text-gray-700">3 jam</strong>.
-                        <span x-show="orderedCount > 0" class="text-blue-700 font-medium">
-                            (<span class="tabular-nums" x-text="formatNumber(orderedCount)"></span> item sudah di List Order)
-                        </span>
+                        <a :href="endpoints.partOrders" x-show="orderedCount > 0" class="text-blue-700 hover:underline font-semibold">
+                            (<span class="tabular-nums" x-text="formatNumber(orderedCount)"></span> item di List Order →)
+                        </a>
                     </span>
                     <span x-show="unhandledCount === 0" class="text-emerald-700 font-medium">
                         Pengingat otomatis berhenti sampai ditemukan stok kritis baru.
@@ -722,8 +725,8 @@
                     </template>
 
                     <template x-if="canManageStock">
-                        <a :href="endpoints.partsStock" class="px-3.5 py-2 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 rounded-lg text-xs font-semibold transition">
-                            Buka Parts Stock
+                        <a :href="endpoints.partOrders" class="px-3.5 py-2 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 rounded-lg text-xs font-semibold transition">
+                            Buka List Order
                         </a>
                     </template>
 
