@@ -30,9 +30,12 @@
         
         <div class="bg-white p-8 sm:p-10 rounded-[2rem] shadow-2xl shadow-slate-200/60 border border-slate-100">
             
-            <!-- Branding Header (Logo Compotec) -->
+            <!-- Branding Header (Logo PT Ina Forma Ultima) -->
             <div class="flex flex-col items-center mb-8 text-center">
-                <img src="{{ asset('images/logo-compotec.jpg') }}" alt="PT Compotec International" class="h-28 w-auto object-contain">
+                <img src="{{ asset('images/logo-ifu.jpeg') }}" alt="PT Ina Forma Ultima" class="w-full max-w-[300px] h-auto object-contain">
+                <p class="mt-2.5 text-xs font-semibold uppercase tracking-widest text-slate-500">
+                    Diecast Application System
+                </p>
             </div>
 
             <!-- Session Status -->
@@ -52,7 +55,7 @@
                         </div>
                         <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username" 
                                class="block w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-medium focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all sm:text-sm placeholder-slate-400" 
-                               placeholder="admin@compotech.com">
+                               placeholder="admin@ifu.com">
                     </div>
                     <x-input-error :messages="$errors->get('email')" class="mt-2" />
                 </div>
@@ -100,7 +103,7 @@
         <!-- Footer / Legal under the card -->
         <div class="mt-8 text-center">
             <p class="text-xs font-medium text-slate-400 tracking-wide">
-                &copy; {{ date('Y') }} Compotec2026 Engineering. All rights reserved.
+                &copy; {{ date('Y') }} PT. Ina Forma Ultima. All rights reserved.
             </p>
         </div>
 
