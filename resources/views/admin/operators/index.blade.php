@@ -1,4 +1,5 @@
 <x-app-layout>
+    <x-slot name="title">DAS - Master User</x-slot>
     <div x-data="{ 
         currentView: 'table',
         showDeleteModal: false,
@@ -25,15 +26,15 @@
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
                 </div>
                 <div>
-                    <h2 class="font-bold text-xl text-gray-800 leading-tight">Manajemen Operator</h2>
-                    <p class="text-sm text-gray-500 mt-0.5">Kelola data dan akses akun operator mesin</p>
+                    <h2 class="font-bold text-xl text-gray-800 leading-tight">Master User</h2>
+                    <p class="text-sm text-gray-500 mt-0.5">Kelola data dan akses akun pengguna sistem</p>
                 </div>
             </div>
             
             <div x-show="currentView === 'table'" x-transition.opacity>
                 <button @click="currentView = 'add'" class="w-full md:w-auto px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium flex items-center justify-center hover:bg-indigo-700 focus:ring-4 focus:ring-indigo-100 transition-all shadow-sm">
                     <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg> 
-                    Tambah Operator
+                    Tambah User
                 </button>
             </div>
         </div>

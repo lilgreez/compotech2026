@@ -93,27 +93,36 @@
         @if(auth()->check() && auth()->user()->hasRole('Admin'))
         <div class="mb-6" x-show="sidebarOpen">
             <p class="px-3 text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-3">Administrator</p>
-            
-            <a href="{{ route('operators.index') }}" class="{{ request()->routeIs('operators.*') ? 'bg-[#32394e] text-white border-l-4 border-blue-500' : 'hover:bg-[#32394e] hover:text-white border-l-4 border-transparent' }} flex items-center px-3 py-2.5 rounded-r-md transition-colors">
-                <svg class="w-5 h-5 mr-3 {{ request()->routeIs('operators.*') ? 'text-blue-500' : 'text-gray-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
-                <span class="text-sm font-medium">Operator</span>
-            </a>
+
+            <!-- Dropdown User Account Management -->
+            @php
+                $isUserMgmtActive = request()->routeIs('operators.*') || request()->routeIs('rbac.*');
+            @endphp
+            <div x-data="{ userMgmtOpen: {{ $isUserMgmtActive ? 'true' : 'false' }} }">
+                <button type="button" @click="userMgmtOpen = !userMgmtOpen" class="w-full flex items-center justify-between px-3 py-2.5 rounded-r-md {{ $isUserMgmtActive ? 'bg-[#32394e] text-white border-l-4 border-blue-500' : 'hover:bg-[#32394e] hover:text-white border-l-4 border-transparent' }} transition-colors focus:outline-none">
+                    <div class="flex items-center min-w-0">
+                        <svg class="w-5 h-5 mr-3 shrink-0 {{ $isUserMgmtActive ? 'text-blue-500' : 'text-gray-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                        <span class="text-sm font-medium text-left leading-snug">User Account Management</span>
+                    </div>
+                    <svg :class="{'rotate-180': userMgmtOpen}" class="w-4 h-4 shrink-0 ml-1 text-gray-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                </button>
+
+                <!-- Submenu -->
+                <div x-show="userMgmtOpen" x-transition.opacity class="bg-[#222736] mt-1 py-2 space-y-1 rounded-md">
+                    <a href="{{ route('operators.index') }}" class="block px-11 py-2 text-sm {{ request()->routeIs('operators.*') ? 'text-white bg-[#32394e]' : 'text-gray-400 hover:text-white hover:bg-[#32394e]' }} transition-colors">Master User</a>
+                    <a href="{{ route('rbac.index') }}" class="block px-11 py-2 text-sm {{ request()->routeIs('rbac.*') ? 'text-white bg-[#32394e]' : 'text-gray-400 hover:text-white hover:bg-[#32394e]' }} transition-colors">Master Roles</a>
+                </div>
+            </div>
 
             <a href="{{ route('audit-logs.index') }}" class="{{ request()->routeIs('audit-logs.*') ? 'bg-[#32394e] text-white border-l-4 border-blue-500' : 'hover:bg-[#32394e] hover:text-white border-l-4 border-transparent' }} flex items-center px-3 py-2.5 rounded-r-md transition-colors mt-1">
                 <svg class="w-5 h-5 mr-3 {{ request()->routeIs('audit-logs.*') ? 'text-blue-500' : 'text-gray-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                 <span class="text-sm font-medium">Audit Logs</span>
             </a>
 
-            <!-- ANDREW FIX: Menu Email Report -->
+            <!-- Menu Email Report -->
             <a href="{{ route('email-reports.index') }}" class="{{ request()->routeIs('email-reports.*') ? 'bg-[#32394e] text-white border-l-4 border-blue-500' : 'hover:bg-[#32394e] hover:text-white border-l-4 border-transparent' }} flex items-center px-3 py-2.5 rounded-r-md transition-colors mt-1">
                 <svg class="w-5 h-5 mr-3 {{ request()->routeIs('email-reports.*') ? 'text-blue-500' : 'text-gray-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
                 <span class="text-sm font-medium">Email Report</span>
-            </a>
-
-            <!-- RBAC (Role-Based Access Control) -->
-            <a href="{{ route('rbac.index') }}" class="{{ request()->routeIs('rbac.*') ? 'bg-[#32394e] text-white border-l-4 border-blue-500' : 'hover:bg-[#32394e] hover:text-white border-l-4 border-transparent' }} flex items-center px-3 py-2.5 rounded-r-md transition-colors mt-1">
-                <svg class="w-5 h-5 mr-3 {{ request()->routeIs('rbac.*') ? 'text-blue-500' : 'text-gray-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
-                <span class="text-sm font-medium">RBAC (Roles)</span>
             </a>
         </div>
         @endif

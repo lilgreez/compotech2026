@@ -1,5 +1,5 @@
 <x-app-layout>
-    <x-slot name="title">DAS - Role-Based Access Control</x-slot>
+    <x-slot name="title">DAS - Master Roles</x-slot>
 
     <div x-data="{ 
         showAddModal: false, 
@@ -51,7 +51,7 @@
                 </div>
                 <div>
                     <div class="flex items-center space-x-2.5">
-                        <h2 class="font-bold text-xl text-gray-900 leading-tight">Role-Based Access Control (RBAC)</h2>
+                        <h2 class="font-bold text-xl text-gray-900 leading-tight">Master Roles</h2>
                         <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                             Otorisasi Multi-Role Aktif • Super Admin Bypass

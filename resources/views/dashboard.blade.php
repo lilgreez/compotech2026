@@ -389,11 +389,11 @@
                             <span class="text-slate-500">→</span>
                         </a>
                         <a href="{{ route('rbac.index') }}" class="p-2.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-200 transition font-medium flex items-center justify-between">
-                            <span>RBAC Roles</span>
+                            <span>Master Roles</span>
                             <span class="text-slate-500">→</span>
                         </a>
                         <a href="{{ route('operators.index') }}" class="p-2.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-200 transition font-medium flex items-center justify-between">
-                            <span>Akun Operator</span>
+                            <span>Master User</span>
                             <span class="text-slate-500">→</span>
                         </a>
                         <a href="{{ route('email-reports.index') }}" class="p-2.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-200 transition font-medium flex items-center justify-between">
