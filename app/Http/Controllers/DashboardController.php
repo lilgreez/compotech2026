@@ -25,9 +25,9 @@ class DashboardController extends Controller
         $activeMolds = MasterDieset::where('status', 'Active')->count();
         $naMolds = MasterDieset::where('status', '!=', 'Active')->count();
 
-        // Stok Part Kritis (<= 2 unit per BRD standar PT IFU / Compotec)
-        $lowStockParts = MasterPart::where('current_stock', '<=', 2)->count();
-        $safeStockParts = MasterPart::where('current_stock', '>', 2)->count();
+        // Stok Part Kritis (<= min_stock per part, default 2 unit)
+        $lowStockParts = MasterPart::whereRaw('current_stock <= COALESCE(min_stock, 2)')->count();
+        $safeStockParts = MasterPart::whereRaw('current_stock > COALESCE(min_stock, 2)')->count();
         $totalCatalogParts = MasterPart::whereNull('dieset_id')->count();
 
         // Data Pop-up Reminder Stok Kritis & Update Status Pengadaan Part
@@ -51,7 +51,7 @@ class DashboardController extends Controller
             'subject' => '[DAS PT. Ina Forma Ultima] Peringatan Stok Kritis Spare Part (' . $lowStockParts . ' Item) - ' . now()->format('d-m-Y H:i'),
             'attachment' => 'LessStockMoldParts_' . now()->format('Ymd') . '.xlsx',
             'sent_at' => now()->format('d M Y, H:i') . ' WIB',
-            'sample_items' => MasterPart::where('current_stock', '<=', 2)
+            'sample_items' => MasterPart::whereRaw('current_stock <= COALESCE(min_stock, 2)')
                 ->orderBy('current_stock', 'asc')
                 ->orderBy('part_code', 'asc')
                 ->limit(5)
@@ -160,8 +160,9 @@ class DashboardController extends Controller
 
         $part->current_stock = $newStock;
 
-        // Jika stok sudah direvisi menjadi aman (> 2), bersihkan status list order
-        if ($newStock > 2) {
+        // Jika stok sudah direvisi menjadi aman (> min_stock), bersihkan status list order
+        $minStock = (int) ($part->min_stock ?? 2);
+        if ($newStock > $minStock) {
             $part->is_ordered = false;
             $part->ordered_at = null;
             $part->ordered_by = null;
@@ -241,7 +242,7 @@ class DashboardController extends Controller
         $now = now();
 
         $affected = DB::transaction(function () use ($validated, $orderNoteText, $userId, $now) {
-            $query = MasterPart::where('current_stock', '<=', 2)
+            $query = MasterPart::whereRaw('current_stock <= COALESCE(min_stock, 2)')
                 ->where('is_ordered', false);
 
             if (!empty($validated['part_ids'])) {
@@ -305,7 +306,7 @@ class DashboardController extends Controller
     private function buildCriticalStockPayload(): array
     {
         $unhandledParts = MasterPart::with('dieset:id,name,kode_mold')
-            ->where('current_stock', '<=', 2)
+            ->whereRaw('current_stock <= COALESCE(min_stock, 2)')
             ->where('is_ordered', false)
             ->orderBy('current_stock', 'asc')
             ->orderBy('part_code', 'asc')
@@ -317,17 +318,18 @@ class DashboardController extends Controller
                 'category',
                 'cavity_number',
                 'current_stock',
+                'min_stock',
                 'is_ordered',
                 'ordered_at',
                 'order_note',
             ]);
 
-        $orderedCriticalCount = MasterPart::where('current_stock', '<=', 2)
+        $orderedCriticalCount = MasterPart::whereRaw('current_stock <= COALESCE(min_stock, 2)')
             ->where('is_ordered', true)
             ->count();
 
         $lowStockTotal = $unhandledParts->count() + $orderedCriticalCount;
-        $safeStockTotal = MasterPart::where('current_stock', '>', 2)->count();
+        $safeStockTotal = MasterPart::whereRaw('current_stock > COALESCE(min_stock, 2)')->count();
 
         // Update Status Pengadaan Part (PartOrder)
         $orderRequestedCount = PartOrder::where('status', 'Requested')->count();
@@ -401,7 +403,7 @@ class DashboardController extends Controller
     {
         $activeMolds = MasterDieset::where('status', 'Active')
             ->orderBy('kode_mold')
-            ->get(['id', 'kode_mold', 'name', 'ownership']);
+            ->get(['id', 'kode_mold', 'name', 'ownership', 'last_used_month', 'last_used_year']);
 
         $totalActive = $activeMolds->count();
         if ($totalActive === 0) {
@@ -432,8 +434,12 @@ class DashboardController extends Controller
         foreach ($activeMolds as $mold) {
             $inspDate = $lastInspByDieset[$mold->id] ?? null;
             $tktDate = $lastTicketByDieset[$mold->id] ?? null;
+            $manualTs = ($mold->last_used_month && $mold->last_used_year)
+                ? Carbon::create((int) $mold->last_used_year, (int) $mold->last_used_month, 1)->endOfMonth()
+                : null;
 
             $latestTs = null;
+            $isManualWinner = false;
             if ($inspDate && $tktDate) {
                 $latestTs = Carbon::parse($inspDate)->greaterThanOrEqualTo(Carbon::parse($tktDate))
                     ? Carbon::parse($inspDate)
@@ -444,10 +450,15 @@ class DashboardController extends Controller
                 $latestTs = Carbon::parse($tktDate);
             }
 
+            if ($manualTs && (!$latestTs || $manualTs->greaterThanOrEqualTo($latestTs))) {
+                $latestTs = $manualTs;
+                $isManualWinner = true;
+            }
+
             if ($latestTs) {
                 $key = $latestTs->format('Y-m');
                 $label = ($indoMonths[$latestTs->month] ?? $latestTs->format('M')) . ' ' . $latestTs->year;
-                $lastUsedLabel = $latestTs->format('d M Y');
+                $lastUsedLabel = $isManualWinner ? $label : $latestTs->format('d M Y');
                 $sortOrder = (int) $latestTs->format('Ym');
             } else {
                 $key = 'never';

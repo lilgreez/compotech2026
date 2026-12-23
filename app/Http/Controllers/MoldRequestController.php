@@ -30,15 +30,17 @@ class MoldRequestController extends Controller
         $draftSpk = (clone $baseQuery)->where('status', 'Draft')->count();
         $avgProgress = (int) round((clone $baseQuery)->avg('total_progress') ?? 0);
 
-        $query = MoldRequest::with(['stages', 'materials', 'creator']);
+        $query = MoldRequest::with(['stages', 'materials', 'creator:id,name', 'lastUpdater:id,name']);
 
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('spk_number', 'like', "%{$search}%")
                   ->orWhere('mold_name', 'like', "%{$search}%")
                   ->orWhere('customer', 'like', "%{$search}%")
+                  ->orWhere('vendor_name', 'like', "%{$search}%")
                   ->orWhere('pic_name', 'like', "%{$search}%")
-                  ->orWhere('notes', 'like', "%{$search}%");
+                  ->orWhere('notes', 'like', "%{$search}%")
+                  ->orWhere('last_progress_note', 'like', "%{$search}%");
             });
         }
 
@@ -47,6 +49,10 @@ class MoldRequestController extends Controller
         }
 
         $moldRequests = $query->orderBy('id', 'desc')->paginate($perPage)->withQueryString();
+
+        $user = Auth::user();
+        $canCreateSpk = $user && ($user->hasRole('Admin') || $user->hasRole('Supervisor'));
+        $canUpdateProgress = $user && ($user->hasRole('Admin') || $user->hasRole('Supervisor') || $user->hasRole('Maintenance'));
 
         return view('mold-requests.index', compact(
             'moldRequests',
@@ -57,7 +63,9 @@ class MoldRequestController extends Controller
             'inProgressSpk',
             'completedSpk',
             'draftSpk',
-            'avgProgress'
+            'avgProgress',
+            'canCreateSpk',
+            'canUpdateProgress'
         ));
     }
 
@@ -66,8 +74,10 @@ class MoldRequestController extends Controller
         $spkNumber = trim($request->spk_number ?? '');
         if (empty($spkNumber)) {
             $yearMonth = Carbon::now()->format('Ym');
-            $randSeq = str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
-            $spkNumber = "SPK-{$yearMonth}-{$randSeq}";
+            do {
+                $randSeq = str_pad((string) mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
+                $spkNumber = "SPK-{$yearMonth}-{$randSeq}";
+            } while (MoldRequest::withTrashed()->where('spk_number', $spkNumber)->exists());
             $request->merge(['spk_number' => $spkNumber]);
         }
 
@@ -75,6 +85,7 @@ class MoldRequestController extends Controller
             'spk_number' => 'required|string|unique:mold_requests,spk_number|max:100',
             'mold_name' => 'required|string|max:255',
             'customer' => 'required|string|max:255',
+            'vendor_name' => 'nullable|string|max:150',
             'pic_name' => 'nullable|string|max:255',
             'start_date' => 'required|date',
             'target_date' => 'required|date|after_or_equal:start_date',
@@ -85,6 +96,7 @@ class MoldRequestController extends Controller
             'spk_number' => $spkNumber,
             'mold_name' => trim($request->mold_name),
             'customer' => trim($request->customer),
+            'vendor_name' => $request->vendor_name ? trim($request->vendor_name) : null,
             'pic_name' => $request->pic_name ? trim($request->pic_name) : null,
             'start_date' => $request->start_date,
             'target_date' => $request->target_date,
@@ -92,6 +104,8 @@ class MoldRequestController extends Controller
             'total_progress' => 0,
             'notes' => $request->notes,
             'created_by' => Auth::id(),
+            'last_updated_by' => Auth::id(),
+            'progress_updated_at' => Carbon::now(),
         ]);
 
         // Auto-generate 5 standard stages per BRD Page 10 (Desain -> Machining -> Assembly -> Trial -> Finishing)
@@ -119,9 +133,50 @@ class MoldRequestController extends Controller
 
     public function show($id): View
     {
-        $moldRequest = MoldRequest::with(['stages', 'materials', 'creator'])->findOrFail($id);
+        $moldRequest = MoldRequest::with(['stages', 'materials', 'creator:id,name', 'lastUpdater:id,name'])->findOrFail($id);
+        $user = Auth::user();
+        $canUpdateProgress = $user && ($user->hasRole('Admin') || $user->hasRole('Supervisor') || $user->hasRole('Maintenance'));
 
-        return view('mold-requests.show', compact('moldRequest'));
+        return view('mold-requests.show', compact('moldRequest', 'canUpdateProgress'));
+    }
+
+    public function updateProgress(Request $request, $id)
+    {
+        $moldRequest = MoldRequest::findOrFail($id);
+
+        $validated = $request->validate([
+            'total_progress' => 'required|integer|min:0|max:100',
+            'status' => 'required|in:Draft,In Progress,Completed,Cancelled',
+            'vendor_name' => 'nullable|string|max:150',
+            'pic_name' => 'nullable|string|max:255',
+            'last_progress_note' => 'nullable|string|max:2000',
+        ]);
+
+        $progress = (int) $validated['total_progress'];
+        $status = $validated['status'];
+
+        if ($progress >= 100 && in_array($status, ['Draft', 'In Progress'], true)) {
+            $status = 'Completed';
+        } elseif ($status === 'Completed' && $progress < 100) {
+            $progress = 100;
+        }
+
+        $moldRequest->total_progress = $progress;
+        $moldRequest->status = $status;
+        if ($request->has('vendor_name')) {
+            $moldRequest->vendor_name = $validated['vendor_name'] ? trim($validated['vendor_name']) : null;
+        }
+        if ($request->has('pic_name')) {
+            $moldRequest->pic_name = $validated['pic_name'] ? trim($validated['pic_name']) : null;
+        }
+        $moldRequest->last_progress_note = isset($validated['last_progress_note']) && trim($validated['last_progress_note']) !== ''
+            ? trim($validated['last_progress_note'])
+            : $moldRequest->last_progress_note;
+        $moldRequest->last_updated_by = Auth::id();
+        $moldRequest->progress_updated_at = Carbon::now();
+        $moldRequest->save();
+
+        return back()->with('success', "Progress SPK {$moldRequest->spk_number} berhasil diperbarui oleh Moldshop/IFU menjadi {$moldRequest->total_progress}% ({$moldRequest->status}).");
     }
 
     public function updateStage(Request $request, $id, $stageId)
@@ -139,7 +194,13 @@ class MoldRequestController extends Controller
         $stage->completed_at = ($request->status === 'Completed') ? Carbon::now() : null;
         $stage->save();
 
-        // Hitung ulang progress otomatis
+        // Hitung ulang progress otomatis & catat pengupdate dari pihak IFU/Moldshop
+        $moldRequest->last_updated_by = Auth::id();
+        $moldRequest->progress_updated_at = Carbon::now();
+        $stageNote = trim((string) $request->notes);
+        $moldRequest->last_progress_note = $stageNote !== ''
+            ? "[Tahap {$stage->stage_name}: {$stage->status}] {$stageNote}"
+            : "[Tahap {$stage->stage_name}] Status diubah menjadi {$stage->status}";
         $moldRequest->recalculateProgress();
 
         return back()->with('success', "Tahapan {$stage->stage_name} berhasil diperbarui! Progress SPK saat ini: {$moldRequest->total_progress}%.");

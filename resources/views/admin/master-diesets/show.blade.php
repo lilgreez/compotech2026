@@ -155,8 +155,27 @@
                                 <span class="font-semibold text-gray-800">{{ $dieset->jumlah_cavity_std ?? '-' }}</span>
                             </div>
                             <div class="flex justify-between">
-                                <span class="text-gray-500">Tahun Mold:</span>
-                                <span class="font-mono text-gray-800">{{ $dieset->production_year ?? '-' }}</span>
+                                <span class="text-gray-500">Tahun Dibuat & Umur:</span>
+                                <span class="font-mono font-semibold text-gray-900 tabular-nums">
+                                    @if($dieset->production_year)
+                                        {{ $dieset->production_year }}
+                                        @if($dieset->mold_age_years !== null)
+                                            <span class="text-gray-500 font-sans font-normal">({{ $dieset->mold_age_years === 0 ? '< 1 thn' : $dieset->mold_age_years . ' thn' }})</span>
+                                        @endif
+                                    @else
+                                        -
+                                    @endif
+                                </span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-500">Terakhir Digunakan:</span>
+                                <span class="font-semibold text-gray-900">
+                                    {{ $lastUsedInfo['label'] ?? 'Belum tercatat' }}
+                                </span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-500">Total Part Terpasang:</span>
+                                <span class="font-mono font-bold text-blue-700 tabular-nums">{{ $dieset->parts->count() }} Part</span>
                             </div>
                         </div>
                     </div>

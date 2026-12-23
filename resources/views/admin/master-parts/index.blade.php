@@ -1,12 +1,14 @@
 <x-app-layout>
-    <div x-data="{ 
-        showAddModal: false, 
-        showEditModal: false, 
+    <div x-data="{
+        showAddModal: false,
+        showEditModal: false,
         showDeleteModal: false,
         showImportModal: false,
-        formData: { id: '', code: '', name: '', desc: '', stock: 0, max_shoot: 3000000, notes: '' },
+        showMoldsModal: false,
+        moldsModalData: { part_code: '', name: '', current_stock: 0, min_stock: 2, mold_count: 0, total_slots: 0, molds: [] },
+        formData: { id: '', code: '', name: '', desc: '', stock: 0, min_stock: 2, max_shoot: 3000000, notes: '', mold_count: 0, total_slots: 0 },
         imagePreview: null,
-        
+
         fileChosen(event) {
             this.fileToDataUrl(event, src => this.imagePreview = src)
         },
@@ -16,28 +18,35 @@
             reader.readAsDataURL(file)
             reader.onload = e => callback(e.target.result)
         },
-        openEdit(part) {
-            this.formData = { 
-                id: part.id, 
-                code: part.part_code || '', 
-                name: part.name || '', 
-                desc: part.description || part.name || '', 
-                stock: part.current_stock || 0,
-                max_shoot: part.max_shoot || 3000000, 
-                notes: part.item_notes || '' 
+        openEdit(part, usage) {
+            this.formData = {
+                id: part.id,
+                code: part.part_code || '',
+                name: part.name || '',
+                desc: part.description || part.name || '',
+                stock: part.current_stock ?? 0,
+                min_stock: part.min_stock ?? 2,
+                max_shoot: part.max_shoot || 3000000,
+                notes: part.item_notes || '',
+                mold_count: usage ? usage.mold_count : 0,
+                total_slots: usage ? usage.total_slots : 0
             };
             this.imagePreview = part.image_path ? '/storage/' + part.image_path : null;
             this.showEditModal = true;
         },
         openDelete(part) {
-            this.formData = { 
-                id: part.id, 
-                code: part.part_code || '', 
-                name: part.name || '' 
+            this.formData = {
+                id: part.id,
+                code: part.part_code || '',
+                name: part.name || ''
             };
             this.showDeleteModal = true;
+        },
+        openMolds(payload) {
+            this.moldsModalData = payload;
+            this.showMoldsModal = true;
         }
-    }">
+    }" @keydown.escape.window="showAddModal = false; showEditModal = false; showDeleteModal = false; showImportModal = false; showMoldsModal = false">
 
         <!-- Mission Control Page Header -->
         <div class="px-6 py-5 bg-white border-b border-slate-200">
@@ -75,7 +84,7 @@
                         </button>
                     </form>
                     
-                    <button @click="imagePreview = null; formData = { id: '', code: '', name: '', desc: '', stock: 0, max_shoot: 3000000, notes: '' }; showAddModal = true" class="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 shadow-xs focus:ring-4 focus:ring-blue-100 transition-all cursor-pointer whitespace-nowrap shrink-0">
+                    <button @click="imagePreview = null; formData = { id: '', code: '', name: '', desc: '', stock: 0, min_stock: 2, max_shoot: 3000000, notes: '', mold_count: 0, total_slots: 0 }; showAddModal = true" class="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 focus:ring-4 focus:ring-blue-100 transition-all cursor-pointer whitespace-nowrap shrink-0">
                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg> 
                         <span>Tambah Part</span>
                     </button>
@@ -137,31 +146,31 @@
                     </div>
                 </div>
 
-                <!-- Card 3: Safe Stock (> 2) -->
-                <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-emerald-300 transition-colors">
+                <!-- Card 3: Safe Stock (> Min.) -->
+                <div class="bg-white rounded-xl border border-slate-200 p-5 hover:border-emerald-300 transition-colors">
                     <div class="flex items-center justify-between">
-                        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Stok Aman (> 2)</p>
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Stok Aman (&gt; Min.)</p>
                         <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
                         </div>
                     </div>
                     <div class="mt-2">
                         <h3 class="text-2xl sm:text-3xl font-black text-emerald-600 font-mono tabular-nums tracking-tight">{{ number_format($safeStock) }}</h3>
-                        <p class="text-xs text-slate-400 mt-1">Level cadangan aman</p>
+                        <p class="text-xs text-slate-400 mt-1">Di atas batas minimal kritis</p>
                     </div>
                 </div>
 
-                <!-- Card 4: Critical Stock (<= 2) -->
-                <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-rose-300 transition-colors">
+                <!-- Card 4: Critical Stock (<= Min.) -->
+                <div class="bg-white rounded-xl border border-slate-200 p-5 hover:border-rose-300 transition-colors">
                     <div class="flex items-center justify-between">
-                        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Stok Kritis (<= 2)</p>
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Stok Kritis (&le; Min.)</p>
                         <div class="w-10 h-10 rounded-lg {{ $criticalStock > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-500' }} flex items-center justify-center">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
                         </div>
                     </div>
                     <div class="mt-2">
                         <h3 class="text-2xl sm:text-3xl font-black {{ $criticalStock > 0 ? 'text-rose-600' : 'text-slate-900' }} font-mono tabular-nums tracking-tight">{{ number_format($criticalStock) }}</h3>
-                        <p class="text-xs text-slate-400 mt-1">Perlu restock segera</p>
+                        <p class="text-xs text-slate-400 mt-1">Perlu restock / cek batas min.</p>
                     </div>
                 </div>
             </div>
@@ -177,15 +186,15 @@
                             Semua Part
                             <span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono {{ ($stockFilter ?? 'all') === 'all' ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-600' }}">{{ number_format($totalParts) }}</span>
                         </a>
-                        <a href="{{ route('master-parts.index', array_merge(request()->except(['stock_filter', 'page']), ['stock_filter' => 'safe'])) }}" 
-                           class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1.5 {{ ($stockFilter ?? '') === 'safe' ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-white text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200' }}">
-                            Stok Aman (> 2)
-                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono {{ ($stockFilter ?? '') === 'safe' ? 'bg-emerald-700 text-emerald-100' : 'bg-emerald-50 text-emerald-700' }}">{{ number_format($safeStock) }}</span>
+                        <a href="{{ route('master-parts.index', array_merge(request()->except(['stock_filter', 'page']), ['stock_filter' => 'safe'])) }}"
+                           class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1.5 {{ ($stockFilter ?? '') === 'safe' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200' }}">
+                            Stok Aman (&gt; Min.)
+                            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono {{ ($stockFilter ?? '') === 'safe' ? 'bg-emerald-700 text-emerald-100' : 'bg-emerald-50 text-emerald-700' }}">{{ number_format($safeStock) }}</span>
                         </a>
-                        <a href="{{ route('master-parts.index', array_merge(request()->except(['stock_filter', 'page']), ['stock_filter' => 'critical'])) }}" 
-                           class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1.5 {{ ($stockFilter ?? '') === 'critical' ? 'bg-rose-600 text-white shadow-2xs' : 'bg-white text-slate-600 hover:bg-rose-50 hover:text-rose-700 border border-slate-200' }}">
-                            Stok Kritis (<= 2)
-                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono {{ ($stockFilter ?? '') === 'critical' ? 'bg-rose-700 text-rose-100' : 'bg-rose-50 text-rose-700' }}">{{ number_format($criticalStock) }}</span>
+                        <a href="{{ route('master-parts.index', array_merge(request()->except(['stock_filter', 'page']), ['stock_filter' => 'critical'])) }}"
+                           class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1.5 {{ ($stockFilter ?? '') === 'critical' ? 'bg-rose-600 text-white' : 'bg-white text-slate-600 hover:bg-rose-50 hover:text-rose-700 border border-slate-200' }}">
+                            Stok Kritis (&le; Min.)
+                            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono {{ ($stockFilter ?? '') === 'critical' ? 'bg-rose-700 text-rose-100' : 'bg-rose-50 text-rose-700' }}">{{ number_format($criticalStock) }}</span>
                         </a>
                     </div>
 
@@ -237,7 +246,8 @@
                                 <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200 w-14">No.</th>
                                 <th scope="col" class="px-4 py-3.5 font-bold border-r border-slate-200">Item No. / Part Code</th>
                                 <th scope="col" class="px-4 py-3.5 font-bold border-r border-slate-200">Description / Part Name</th>
-                                <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200">Cumulative Stock</th>
+                                <th scope="col" class="px-4 py-3.5 font-bold border-r border-slate-200">Digunakan di Mold</th>
+                                <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200">Stok &amp; Min. Kritis</th>
                                 <th scope="col" class="px-4 py-3.5 font-bold text-right border-r border-slate-200">Max Shoot</th>
                                 <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200">Foto</th>
                                 <th scope="col" class="px-4 py-3.5 font-bold border-r border-slate-200">Notes</th>
@@ -246,15 +256,48 @@
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @forelse($parts as $index => $part)
-                                <tr class="bg-white hover:bg-slate-50/80 transition-colors {{ $part->current_stock <= 2 ? 'bg-rose-50/15' : '' }}">
+                                @php
+                                    $minStock = (int) ($part->min_stock ?? 2);
+                                    $isCritical = (int) $part->current_stock <= $minStock;
+                                    $usage = $usagesByCode->get($part->part_code, [
+                                        'mold_count' => 0,
+                                        'total_slots' => 0,
+                                        'molds' => [],
+                                    ]);
+                                    $moldsPayload = [
+                                        'part_code' => $part->part_code,
+                                        'name' => $part->name,
+                                        'current_stock' => (int) $part->current_stock,
+                                        'min_stock' => $minStock,
+                                        'mold_count' => $usage['mold_count'],
+                                        'total_slots' => $usage['total_slots'],
+                                        'molds' => $usage['molds'],
+                                    ];
+                                    $partPayload = [
+                                        'id' => $part->id,
+                                        'part_code' => $part->part_code,
+                                        'name' => $part->name,
+                                        'description' => $part->description,
+                                        'current_stock' => (int) $part->current_stock,
+                                        'min_stock' => $minStock,
+                                        'max_shoot' => (int) $part->max_shoot,
+                                        'item_notes' => $part->item_notes,
+                                        'image_path' => $part->image_path,
+                                    ];
+                                    $usageMeta = [
+                                        'mold_count' => $usage['mold_count'],
+                                        'total_slots' => $usage['total_slots'],
+                                    ];
+                                @endphp
+                                <tr class="bg-white hover:bg-slate-50/80 transition-colors {{ $isCritical ? 'bg-rose-50/25' : '' }}">
                                     <!-- No. -->
                                     <td class="px-4 py-3 text-center text-slate-400 border-r border-slate-100 font-mono tabular-nums">
                                         {{ $parts->firstItem() + $index }}
                                     </td>
-                                    
+
                                     <!-- Item No / Code -->
                                     <td class="px-4 py-3 border-r border-slate-100">
-                                        <span class="font-mono font-bold text-slate-800 tracking-tight text-xs bg-slate-100 border border-slate-200 px-2 py-0.5 rounded shadow-2xs inline-block">
+                                        <span class="font-mono font-bold text-slate-800 tracking-tight text-xs bg-slate-100 border border-slate-200 px-2 py-0.5 rounded inline-block">
                                             {{ $part->part_code }}
                                         </span>
                                     </td>
@@ -267,18 +310,44 @@
                                         @endif
                                     </td>
 
-                                    <!-- Cumulative Stock -->
+                                    <!-- Digunakan di Mold -->
+                                    <td class="px-4 py-3 border-r border-slate-100">
+                                        @if($usage['mold_count'] > 0)
+                                            <button type="button"
+                                                    @click="openMolds(@js($moldsPayload))"
+                                                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">
+                                                <span class="font-mono tabular-nums">Dipakai di {{ $usage['mold_count'] }} Mold</span>
+                                                <span class="text-[10px] font-normal text-blue-600">({{ $usage['total_slots'] }} titik)</span>
+                                            </button>
+                                            <div class="text-[10px] text-slate-500 mt-1 max-w-[210px] truncate"
+                                                 title="{{ collect($usage['molds'])->pluck('name')->implode(', ') }}">
+                                                {{ collect($usage['molds'])->pluck('name')->take(2)->implode(', ') }}@if($usage['mold_count'] > 2), +{{ $usage['mold_count'] - 2 }} mold lainnya @endif
+                                            </div>
+                                        @else
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-500 border border-slate-200">
+                                                Belum terpasang di mold
+                                            </span>
+                                        @endif
+                                    </td>
+
+                                    <!-- Stok & Batas Min. Kritis -->
                                     <td class="px-4 py-3 text-center border-r border-slate-100">
-                                        @if($part->current_stock <= 2)
-                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold font-mono tabular-nums bg-rose-50 text-rose-700 border border-rose-200">
-                                                <span class="w-1.5 h-1.5 rounded-full bg-rose-500 mr-1.5"></span>
+                                        @if($isCritical)
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold font-mono tabular-nums bg-rose-50 text-rose-700 border border-rose-200">
                                                 {{ number_format($part->current_stock) }} pcs
                                             </span>
                                         @else
-                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold font-mono tabular-nums bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5"></span>
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold font-mono tabular-nums bg-emerald-50 text-emerald-700 border border-emerald-200">
                                                 {{ number_format($part->current_stock) }} pcs
                                             </span>
+                                        @endif
+                                        <div class="text-[10px] text-slate-500 font-mono tabular-nums mt-1">
+                                            Min. Kritis: <strong class="text-slate-700">{{ number_format($minStock) }}</strong>
+                                        </div>
+                                        @if($usage['mold_count'] > $minStock)
+                                            <div class="text-[10px] text-amber-700 font-semibold mt-0.5">
+                                                Saran min: &ge; {{ $usage['mold_count'] }}
+                                            </div>
                                         @endif
                                     </td>
 
@@ -291,7 +360,7 @@
                                     <td class="px-4 py-2.5 text-center border-r border-slate-100">
                                         @if($part->image_path)
                                             <div class="flex justify-center items-center">
-                                                <img src="{{ asset('storage/'.$part->image_path) }}" alt="{{ $part->part_code }}" class="h-8 w-11 object-cover rounded border border-slate-200 shadow-2xs hover:scale-110 transition-transform cursor-pointer">
+                                                <img src="{{ asset('storage/'.$part->image_path) }}" alt="{{ $part->part_code }}" width="44" height="32" class="h-8 w-11 object-cover rounded border border-slate-200">
                                             </div>
                                         @else
                                             <span class="text-[10px] text-slate-400 italic">No image</span>
@@ -302,14 +371,14 @@
                                     <td class="px-4 py-3 text-slate-500 border-r border-slate-100 text-xs truncate max-w-[180px]" title="{{ $part->item_notes }}">
                                         {{ $part->item_notes ?: '-' }}
                                     </td>
-                                    
+
                                     <!-- Action -->
                                     <td class="px-4 py-3 text-center">
                                         <div class="flex justify-center items-center space-x-1.5">
-                                            <button type="button" @click="openEdit({{ $part->toJson() }})" class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors border border-transparent hover:border-amber-200" title="Edit Part">
+                                            <button type="button" @click="openEdit(@js($partPayload), @js($usageMeta))" class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors border border-transparent hover:border-amber-200 cursor-pointer" title="Edit Part & Batas Min. Kritis">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
                                             </button>
-                                            <button type="button" @click="openDelete({{ $part->toJson() }})" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200" title="Hapus Part">
+                                            <button type="button" @click="openDelete(@js($partPayload))" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 cursor-pointer" title="Hapus Part">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                                             </button>
                                         </div>
@@ -317,7 +386,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8" class="px-6 py-14 text-center">
+                                    <td colspan="9" class="px-6 py-14 text-center">
                                         <div class="flex flex-col items-center justify-center max-w-sm mx-auto">
                                             <div class="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 mb-3 border border-slate-200">
                                                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path></svg>
@@ -397,12 +466,18 @@
                         
                         <div class="sm:col-span-1">
                             <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Kuantitas Stok (Cumulative Qty) <span class="text-red-500">*</span></label>
-                            <input type="number" name="current_stock" required min="0" value="0" class="w-full tabular-nums border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 shadow-sm transition">
+                            <input type="number" name="current_stock" required min="0" value="0" class="w-full tabular-nums border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 transition">
                         </div>
 
                         <div class="sm:col-span-1">
+                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Minimal Stok Kritis (Min. Stock) <span class="text-red-500">*</span></label>
+                            <input type="number" name="min_stock" required min="0" value="2" class="w-full tabular-nums border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 transition">
+                            <p class="mt-1 text-[11px] text-gray-500">Ambang batas stok kritis berdasarkan jumlah mold yang memakai part ini.</p>
+                        </div>
+
+                        <div class="sm:col-span-2">
                             <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Max Shoot <span class="text-red-500">*</span></label>
-                            <input type="number" name="max_shoot" required min="0" value="3000000" class="w-full tabular-nums border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 shadow-sm transition">
+                            <input type="number" name="max_shoot" required min="0" value="3000000" class="w-full tabular-nums border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 transition">
                         </div>
 
                         <div class="sm:col-span-2">
@@ -483,12 +558,25 @@
                         
                         <div class="sm:col-span-1">
                             <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Kuantitas Stok (Cumulative Qty) <span class="text-red-500">*</span></label>
-                            <input type="number" name="current_stock" x-model="formData.stock" required min="0" class="w-full tabular-nums border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 shadow-sm transition">
+                            <input type="number" name="current_stock" x-model="formData.stock" required min="0" class="w-full tabular-nums border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 transition">
                         </div>
 
                         <div class="sm:col-span-1">
+                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Minimal Stok Kritis (Min. Stock) <span class="text-red-500">*</span></label>
+                            <input type="number" name="min_stock" x-model="formData.min_stock" required min="0" class="w-full tabular-nums border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 transition">
+                            <template x-if="formData.mold_count > 0">
+                                <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-blue-700 bg-blue-50 border border-blue-200 rounded-md px-2 py-1">
+                                    <span>Dipakai di <strong x-text="formData.mold_count"></strong> mold (<span x-text="formData.total_slots"></span> titik)</span>
+                                    <button type="button" @click="formData.min_stock = formData.mold_count" class="font-bold underline hover:text-blue-900 cursor-pointer shrink-0">
+                                        Set Min. = <span x-text="formData.mold_count"></span>
+                                    </button>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="sm:col-span-2">
                             <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Max Shoot <span class="text-red-500">*</span></label>
-                            <input type="number" name="max_shoot" x-model="formData.max_shoot" required min="0" class="w-full tabular-nums border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 shadow-sm transition">
+                            <input type="number" name="max_shoot" x-model="formData.max_shoot" required min="0" class="w-full tabular-nums border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 transition">
                         </div>
 
                         <div class="sm:col-span-2">
@@ -615,6 +703,96 @@
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+
+        <!-- ======================================================== -->
+        <!-- MODAL 5: DAFTAR MOLD PENGGUNA PART                       -->
+        <!-- ======================================================== -->
+        <div x-show="showMoldsModal"
+             class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-4"
+             style="display: none;"
+             x-cloak>
+            <div class="bg-white rounded-xl shadow-lg w-full max-w-3xl overflow-hidden flex flex-col max-h-[85vh] border border-gray-200"
+                 @click.away="showMoldsModal = false">
+                <div class="flex justify-between items-center px-6 py-4 border-b border-gray-200 bg-slate-50">
+                    <div>
+                        <h3 class="text-gray-900 font-bold text-base">Daftar Mold yang Menggunakan Part Ini</h3>
+                        <p class="text-xs text-gray-500 mt-0.5">
+                            <span class="font-mono font-bold text-slate-800" x-text="moldsModalData.part_code"></span>
+                            (<span x-text="moldsModalData.name"></span>)
+                        </p>
+                    </div>
+                    <button type="button" @click="showMoldsModal = false" aria-label="Tutup modal" class="text-gray-400 hover:text-gray-600 p-1.5 rounded-lg hover:bg-gray-100 transition cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                <div class="px-6 py-3 bg-blue-50/70 border-b border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs text-blue-900">
+                    <div>
+                        Digunakan di <strong class="font-mono tabular-nums" x-text="moldsModalData.mold_count"></strong> mold
+                        (<strong class="font-mono tabular-nums" x-text="moldsModalData.total_slots"></strong> titik terpasang)
+                    </div>
+                    <div class="font-mono tabular-nums">
+                        Stok saat ini: <strong x-text="moldsModalData.current_stock + ' pcs'"></strong>
+                        | Min. Kritis: <strong x-text="moldsModalData.min_stock + ' pcs'"></strong>
+                    </div>
+                </div>
+
+                <div class="flex-1 overflow-y-auto">
+                    <template x-if="moldsModalData.molds && moldsModalData.molds.length > 0">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200 sticky top-0">
+                                <tr>
+                                    <th class="px-4 py-3 font-bold">Kode Mold</th>
+                                    <th class="px-4 py-3 font-bold">Nama Mold</th>
+                                    <th class="px-4 py-3 font-bold text-center">Status</th>
+                                    <th class="px-4 py-3 font-bold">Kategori</th>
+                                    <th class="px-4 py-3 font-bold text-center">Jumlah Titik</th>
+                                    <th class="px-4 py-3 font-bold text-center">Detail</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <template x-for="mold in moldsModalData.molds" :key="mold.dieset_id">
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="px-4 py-2.5 font-mono font-bold text-slate-800" x-text="mold.kode_mold"></td>
+                                        <td class="px-4 py-2.5">
+                                            <div class="font-semibold text-slate-900" x-text="mold.name"></div>
+                                            <div class="text-[10px] text-slate-500" x-text="mold.ownership"></div>
+                                        </td>
+                                        <td class="px-4 py-2.5 text-center">
+                                            <span class="px-2 py-0.5 rounded text-[10px] font-bold"
+                                                  :class="mold.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'"
+                                                  x-text="mold.status">
+                                            </span>
+                                        </td>
+                                        <td class="px-4 py-2.5 text-slate-600" x-text="mold.category"></td>
+                                        <td class="px-4 py-2.5 text-center font-mono tabular-nums text-slate-800">
+                                            <span x-text="mold.qty_in_mold + ' titik'"></span>
+                                            <template x-if="mold.cavities && mold.cavities.length > 0">
+                                                <span class="block text-[10px] text-slate-500" x-text="'Cavity: ' + mold.cavities.join(', ')"></span>
+                                            </template>
+                                        </td>
+                                        <td class="px-4 py-2.5 text-center">
+                                            <a :href="`/master-diesets/${mold.dieset_id}`" class="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-md font-semibold transition">
+                                                Buka Mold
+                                            </a>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </template>
+                    <template x-if="!moldsModalData.molds || moldsModalData.molds.length === 0">
+                        <div class="p-8 text-center text-xs text-slate-500">
+                            Part ini belum dipasangkan pada mold mana pun.
+                        </div>
+                    </template>
+                </div>
+
+                <div class="px-6 py-3.5 border-t border-gray-200 bg-gray-50 flex items-center justify-end">
+                    <button type="button" @click="showMoldsModal = false" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition cursor-pointer">Tutup</button>
+                </div>
             </div>
         </div>
 

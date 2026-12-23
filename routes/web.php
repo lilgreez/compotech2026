@@ -93,6 +93,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware([RoleMiddleware::class . ':Admin,Supervisor,Maintenance'])->group(function () {
+        Route::put('mold-requests/{id}/progress', [MoldRequestController::class, 'updateProgress'])->name('mold-requests.progress.update');
         Route::put('mold-requests/{id}/stages/{stageId}', [MoldRequestController::class, 'updateStage'])->name('mold-requests.stages.update');
         Route::post('mold-requests/{id}/materials', [MoldRequestController::class, 'storeMaterial'])->name('mold-requests.materials.store');
         Route::delete('mold-requests/{id}/materials/{materialId}', [MoldRequestController::class, 'destroyMaterial'])->name('mold-requests.materials.destroy');

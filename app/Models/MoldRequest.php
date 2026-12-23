@@ -14,24 +14,34 @@ class MoldRequest extends Model
         'spk_number',
         'mold_name',
         'customer',
+        'vendor_name',
         'pic_name',
         'start_date',
         'target_date',
         'status',
         'total_progress',
         'notes',
+        'last_progress_note',
+        'progress_updated_at',
         'created_by',
+        'last_updated_by',
     ];
 
     protected $casts = [
         'start_date' => 'date',
         'target_date' => 'date',
         'total_progress' => 'integer',
+        'progress_updated_at' => 'datetime',
     ];
 
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function lastUpdater()
+    {
+        return $this->belongsTo(User::class, 'last_updated_by');
     }
 
     public function stages()
@@ -49,7 +59,7 @@ class MoldRequest extends Model
      */
     public function recalculateProgress(): void
     {
-        $stages = $this->stages;
+        $stages = $this->stages()->get();
         $total = 0;
         foreach ($stages as $stage) {
             if ($stage->status === 'Completed') {
@@ -63,7 +73,9 @@ class MoldRequest extends Model
         $this->total_progress = $total;
         if ($total >= 100) {
             $this->status = 'Completed';
-        } elseif ($total > 0 && $this->status !== 'Completed') {
+        } elseif ($total > 0 && $this->status !== 'Cancelled') {
+            $this->status = 'In Progress';
+        } elseif ($total === 0 && $this->status === 'Completed') {
             $this->status = 'In Progress';
         }
         $this->save();

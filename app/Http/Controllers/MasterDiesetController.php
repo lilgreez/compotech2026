@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\MasterDieset;
 use App\Models\MasterPart;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 
@@ -20,7 +22,9 @@ class MasterDiesetController extends Controller
             $perPage = 10;
         }
 
-        $query = MasterDieset::query();
+        $query = MasterDieset::with([
+            'parts:id,dieset_id,part_code,name,category,cavity_number,current_stock,min_stock',
+        ])->withCount('parts');
 
         if ($search) {
             $query->where(function ($q) use ($search) {
@@ -41,7 +45,12 @@ class MasterDiesetController extends Controller
             $query->where('ownership', $ownership);
         }
 
-        $diesets = $query->orderBy('id', 'desc')->paginate($perPage);
+        $diesets = $query->orderBy('id', 'desc')->paginate($perPage)->withQueryString();
+
+        // Batch-query riwayat aktivitas terakhir (inspeksi & tiket) hanya untuk halaman ini (anti N+1)
+        $pageIds = $diesets->pluck('id')->all();
+        $lastUsedMap = $this->resolveLastUsedMap($diesets->getCollection(), $pageIds);
+        $monthOptions = MasterDieset::MONTH_NAMES;
 
         $stats = [
             'total' => MasterDieset::count(),
@@ -56,7 +65,17 @@ class MasterDiesetController extends Controller
             ->orderBy('ownership')
             ->pluck('ownership');
 
-        return view('admin.master-diesets.index', compact('diesets', 'search', 'status', 'ownership', 'perPage', 'stats', 'ownershipList'));
+        return view('admin.master-diesets.index', compact(
+            'diesets',
+            'search',
+            'status',
+            'ownership',
+            'perPage',
+            'stats',
+            'ownershipList',
+            'lastUsedMap',
+            'monthOptions'
+        ));
     }
 
     public function store(Request $request): RedirectResponse
@@ -69,6 +88,8 @@ class MasterDiesetController extends Controller
             'ownership' => 'nullable|string|max:255',
             'type_cavity' => 'nullable|string|max:50',
             'production_year' => 'nullable|string|max:50',
+            'last_used_month' => 'nullable|integer|min:1|max:12',
+            'last_used_year' => 'nullable|integer|min:1990|max:2100',
             'dimensi_mold' => 'nullable|string|max:100',
             'diameter_lokating_ring' => 'nullable|string|max:50',
             'type_cooling' => 'nullable|string|max:50',
@@ -109,6 +130,8 @@ class MasterDiesetController extends Controller
             'ownership' => 'nullable|string|max:255',
             'type_cavity' => 'nullable|string|max:50',
             'production_year' => 'nullable|string|max:50',
+            'last_used_month' => 'nullable|integer|min:1|max:12',
+            'last_used_year' => 'nullable|integer|min:1990|max:2100',
             'dimensi_mold' => 'nullable|string|max:100',
             'diameter_lokating_ring' => 'nullable|string|max:50',
             'type_cooling' => 'nullable|string|max:50',
@@ -148,11 +171,83 @@ class MasterDiesetController extends Controller
     public function show($id): View
     {
         $dieset = MasterDieset::with('parts')->findOrFail($id);
-        
+
         // Mengelompokkan parts berdasarkan kategori agar UI Table bisa di-rowspan
         $groupedParts = $dieset->parts->groupBy('category');
+        $lastUsedMap = $this->resolveLastUsedMap(collect([$dieset]), [$dieset->id]);
+        $lastUsedInfo = $lastUsedMap[$dieset->id] ?? ['label' => null, 'source' => null];
 
-        return view('admin.master-diesets.show', compact('dieset', 'groupedParts'));
+        return view('admin.master-diesets.show', compact('dieset', 'groupedParts', 'lastUsedInfo'));
+    }
+
+    private function resolveLastUsedMap($diesets, array $ids): array
+    {
+        if (empty($ids)) {
+            return [];
+        }
+
+        $lastInsp = DB::table('inspection_histories as ih')
+            ->join('master_parts as mp', 'mp.id', '=', 'ih.part_id')
+            ->whereIn('mp.dieset_id', $ids)
+            ->groupBy('mp.dieset_id')
+            ->selectRaw('mp.dieset_id, MAX(ih.inspection_date) as last_used')
+            ->pluck('last_used', 'dieset_id');
+
+        $lastTkt = DB::table('repair_tickets')
+            ->whereNull('deleted_at')
+            ->whereIn('dieset_id', $ids)
+            ->groupBy('dieset_id')
+            ->selectRaw('dieset_id, MAX(created_at) as last_used')
+            ->pluck('last_used', 'dieset_id');
+
+        $shortMonths = [
+            1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
+            5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
+            9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+        ];
+
+        $result = [];
+        foreach ($diesets as $dieset) {
+            $manualDate = ($dieset->last_used_month && $dieset->last_used_year)
+                ? Carbon::create((int) $dieset->last_used_year, (int) $dieset->last_used_month, 1)->endOfMonth()
+                : null;
+
+            $inspDate = isset($lastInsp[$dieset->id]) ? Carbon::parse($lastInsp[$dieset->id]) : null;
+            $tktDate = isset($lastTkt[$dieset->id]) ? Carbon::parse($lastTkt[$dieset->id]) : null;
+
+            $activityDate = null;
+            if ($inspDate && $tktDate) {
+                $activityDate = $inspDate->greaterThanOrEqualTo($tktDate) ? $inspDate : $tktDate;
+            } else {
+                $activityDate = $inspDate ?: $tktDate;
+            }
+
+            if ($manualDate && (!$activityDate || $manualDate->greaterThanOrEqualTo($activityDate))) {
+                $m = (int) $dieset->last_used_month;
+                $y = (int) $dieset->last_used_year;
+                $result[$dieset->id] = [
+                    'label' => MasterDieset::formatMonthYear($m, $y),
+                    'short' => ($shortMonths[$m] ?? $m) . ' ' . $y,
+                    'source' => 'Manual',
+                ];
+            } elseif ($activityDate) {
+                $m = (int) $activityDate->month;
+                $y = (int) $activityDate->year;
+                $result[$dieset->id] = [
+                    'label' => MasterDieset::formatMonthYear($m, $y),
+                    'short' => ($shortMonths[$m] ?? $m) . ' ' . $y,
+                    'source' => 'Riwayat',
+                ];
+            } else {
+                $result[$dieset->id] = [
+                    'label' => null,
+                    'short' => null,
+                    'source' => null,
+                ];
+            }
+        }
+
+        return $result;
     }
 
     public function storeGeneratedParts(Request $request, $id)

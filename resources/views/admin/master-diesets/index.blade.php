@@ -1,10 +1,12 @@
 <x-app-layout>
-    <div x-data="{ 
-        showAddModal: false, 
-        showEditModal: false, 
+    <div x-data="{
+        showAddModal: false,
+        showEditModal: false,
         showDeleteModal: false,
+        showPartsModal: false,
         activeTab: 'identitas',
         editTab: 'identitas',
+        partsModalData: { id: '', kode_mold: '', name: '', parts: [] },
         editData: {
             id: '',
             kode_mold: '',
@@ -14,6 +16,8 @@
             ownership: '',
             type_cavity: '',
             production_year: '',
+            last_used_month: '',
+            last_used_year: '',
             dimensi_mold: '',
             diameter_lokating_ring: '',
             type_cooling: '',
@@ -32,8 +36,24 @@
             product_code: '',
             description: ''
         },
-        deleteData: { id: '', name: '', kode: '' }
-    }">
+        deleteData: { id: '', name: '', kode: '' },
+        openEdit(payload) {
+            this.editData = Object.assign({
+                id: '', kode_mold: '', name: '', cavity: '', status: 'Active', ownership: '',
+                type_cavity: '', production_year: '', last_used_month: '', last_used_year: '',
+                dimensi_mold: '', diameter_lokating_ring: '', type_cooling: '', type_eject: '',
+                type_gate: '', type_mold: '', ukuran_naple: '', qty_naple: '', naple_std_long: '',
+                jumlah_cavity_std: '', jumlah_piston_slider: '', jumlah_gasvent: '', safety_mold: '',
+                qty_temp_channel_hr: '', total_shoot: 0, product_code: '', description: ''
+            }, payload);
+            this.editTab = 'identitas';
+            this.showEditModal = true;
+        },
+        openParts(payload) {
+            this.partsModalData = payload;
+            this.showPartsModal = true;
+        }
+    }" @keydown.escape.window="showAddModal = false; showEditModal = false; showDeleteModal = false; showPartsModal = false">
     
         <!-- Mission Control Header -->
         <div class="px-6 py-5 bg-white border-b border-slate-200">
@@ -240,37 +260,93 @@
                                 <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200">Cavity</th>
                                 <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200">Status</th>
                                 <th scope="col" class="px-4 py-3.5 font-bold text-left border-r border-slate-200">Ownership</th>
-                                <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200">Type Cavity</th>
-                                <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200">Thn Mold</th>
-                                <th scope="col" class="px-4 py-3.5 font-bold text-left border-r border-slate-200">Dimensi Mold</th>
-                                <th scope="col" class="px-4 py-3.5 font-bold text-left border-r border-slate-200">Cooling / Gate / Mold</th>
+                                <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200">Thn Buat & Umur</th>
+                                <th scope="col" class="px-4 py-3.5 font-bold text-left border-r border-slate-200">Terakhir Digunakan</th>
+                                <th scope="col" class="px-4 py-3.5 font-bold text-left border-r border-slate-200">Part dalam Mold</th>
+                                <th scope="col" class="px-4 py-3.5 font-bold text-left border-r border-slate-200">Dimensi & Spek</th>
                                 <th scope="col" class="px-4 py-3.5 font-bold text-center min-w-[130px]">Action</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @forelse($diesets as $index => $dieset)
+                                @php
+                                    $lastUsed = $lastUsedMap[$dieset->id] ?? ['label' => null, 'short' => null, 'source' => null];
+                                    $ageYears = $dieset->mold_age_years;
+                                    $partsList = $dieset->parts->map(fn ($p) => [
+                                        'id' => $p->id,
+                                        'part_code' => $p->part_code ?: '-',
+                                        'name' => $p->name,
+                                        'category' => $p->category ?: 'Umum',
+                                        'cavity_number' => $p->cavity_number,
+                                        'current_stock' => (int) $p->current_stock,
+                                        'min_stock' => (int) ($p->min_stock ?? 2),
+                                    ])->values()->all();
+                                    $partsModalPayload = [
+                                        'id' => $dieset->id,
+                                        'kode_mold' => $dieset->kode_mold ?: '-',
+                                        'name' => $dieset->name,
+                                        'parts' => $partsList,
+                                    ];
+                                    $editPayload = [
+                                        'id' => $dieset->id,
+                                        'kode_mold' => $dieset->kode_mold ?? '',
+                                        'name' => $dieset->name ?? '',
+                                        'cavity' => $dieset->cavity ?? '',
+                                        'status' => $dieset->status ?? 'Active',
+                                        'ownership' => $dieset->ownership ?? '',
+                                        'type_cavity' => $dieset->type_cavity ?? '',
+                                        'production_year' => $dieset->production_year ?? '',
+                                        'last_used_month' => $dieset->last_used_month ? (string) $dieset->last_used_month : '',
+                                        'last_used_year' => $dieset->last_used_year ? (string) $dieset->last_used_year : '',
+                                        'dimensi_mold' => $dieset->dimensi_mold ?? '',
+                                        'diameter_lokating_ring' => $dieset->diameter_lokating_ring ?? '',
+                                        'type_cooling' => $dieset->type_cooling ?? '',
+                                        'type_eject' => $dieset->type_eject ?? '',
+                                        'type_gate' => $dieset->type_gate ?? '',
+                                        'type_mold' => $dieset->type_mold ?? '',
+                                        'ukuran_naple' => $dieset->ukuran_naple ?? '',
+                                        'qty_naple' => $dieset->qty_naple ?? '',
+                                        'naple_std_long' => $dieset->naple_std_long ?? '',
+                                        'jumlah_cavity_std' => $dieset->jumlah_cavity_std ?? '',
+                                        'jumlah_piston_slider' => $dieset->jumlah_piston_slider ?? '',
+                                        'jumlah_gasvent' => $dieset->jumlah_gasvent ?? '',
+                                        'safety_mold' => $dieset->safety_mold ?? '',
+                                        'qty_temp_channel_hr' => $dieset->qty_temp_channel_hr ?? '',
+                                        'total_shoot' => $dieset->total_shoot ?? 0,
+                                        'product_code' => $dieset->product_code ?? '',
+                                        'description' => $dieset->description ?? '',
+                                    ];
+                                    $deletePayload = [
+                                        'id' => $dieset->id,
+                                        'name' => $dieset->name,
+                                        'kode' => $dieset->kode_mold ?? '-',
+                                    ];
+                                @endphp
                                 <tr class="bg-white hover:bg-slate-50/80 transition-colors group">
                                     <td class="px-4 py-3 text-center text-slate-400 border-r border-slate-100 font-mono tabular-nums">
                                         {{ $diesets->firstItem() + $index }}
                                     </td>
-                                    
+
                                     <!-- Kode Mold -->
                                     <td class="px-4 py-3 border-r border-slate-100 font-mono">
                                         @if($dieset->kode_mold)
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200 shadow-2xs">
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200">
                                                 {{ $dieset->kode_mold }}
                                             </span>
                                         @else
                                             <span class="text-slate-400 italic">- (Pending)</span>
                                         @endif
                                     </td>
-                                    
+
                                     <!-- Nama Mold -->
                                     <td class="px-4 py-3 font-bold text-slate-900 border-r border-slate-100 max-w-xs truncate" title="{{ $dieset->name }}">
-                                        <a href="{{ route('master-diesets.show', $dieset->id) }}" class="text-slate-900 hover:text-blue-600 inline-flex items-center group-hover:translate-x-0.5 transition-all">
+                                        <a href="{{ route('master-diesets.show', $dieset->id) }}" class="text-slate-900 hover:text-blue-600 inline-flex items-center transition-colors">
                                             <span>{{ $dieset->name }}</span>
                                             <svg class="w-3.5 h-3.5 ml-1 opacity-0 group-hover:opacity-100 text-blue-600 transition-opacity flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
                                         </a>
+                                        @if($dieset->type_cavity)
+                                            <span class="block text-[10px] font-medium text-slate-500 mt-0.5">Type: {{ $dieset->type_cavity }}</span>
+                                        @endif
                                     </td>
 
                                     <!-- Cavity -->
@@ -281,109 +357,97 @@
                                     <!-- Status -->
                                     <td class="px-4 py-3 text-center border-r border-slate-100">
                                         @if($dieset->status === 'Active')
-                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                                <span class="w-1.5 h-1.5 mr-1.5 rounded-full bg-emerald-500"></span> Active
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                Active
                                             </span>
                                         @else
-                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                                <span class="w-1.5 h-1.5 mr-1.5 rounded-full bg-amber-500"></span> NA
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                                NA
                                             </span>
                                         @endif
                                     </td>
 
                                     <!-- Ownership -->
-                                    <td class="px-4 py-3 text-slate-700 border-r border-slate-100 font-medium max-w-xs truncate" title="{{ $dieset->ownership }}">
+                                    <td class="px-4 py-3 text-slate-700 border-r border-slate-100 font-medium max-w-[180px] truncate" title="{{ $dieset->ownership }}">
                                         {{ $dieset->ownership ?? '-' }}
                                     </td>
 
-                                    <!-- Type Cavity -->
+                                    <!-- Tahun Buat & Umur Mold -->
                                     <td class="px-4 py-3 text-center border-r border-slate-100">
-                                        @if($dieset->type_cavity)
-                                            <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                                                {{ $dieset->type_cavity }}
-                                            </span>
+                                        @if($dieset->production_year)
+                                            <div class="font-mono font-bold text-slate-800 tabular-nums">{{ $dieset->production_year }}</div>
+                                            @if($ageYears !== null)
+                                                <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold font-mono tabular-nums {{ $ageYears >= 5 ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-slate-100 text-slate-600 border border-slate-200' }}">
+                                                    {{ $ageYears === 0 ? '< 1 thn' : $ageYears . ' thn' }}
+                                                </span>
+                                            @endif
                                         @else
                                             <span class="text-slate-400">-</span>
                                         @endif
                                     </td>
 
-                                    <!-- Thn Mold -->
-                                    <td class="px-4 py-3 text-center text-slate-700 border-r border-slate-100 font-mono tabular-nums">
-                                        {{ $dieset->production_year ?? '-' }}
+                                    <!-- Terakhir Digunakan (Bulan & Tahun) -->
+                                    <td class="px-4 py-3 border-r border-slate-100">
+                                        @if($lastUsed['short'])
+                                            <div class="font-semibold text-slate-800 font-mono tabular-nums">{{ $lastUsed['short'] }}</div>
+                                            <span class="text-[10px] text-slate-400">Sumber: {{ $lastUsed['source'] }}</span>
+                                        @else
+                                            <span class="text-slate-400 italic text-[11px]">Belum tercatat</span>
+                                        @endif
                                     </td>
 
-                                    <!-- Dimensi Mold -->
-                                    <td class="px-4 py-3 text-slate-700 border-r border-slate-100 font-mono text-[11px] tabular-nums">
-                                        {{ $dieset->dimensi_mold ?? '-' }}
+                                    <!-- Daftar Part dalam Mold -->
+                                    <td class="px-4 py-3 border-r border-slate-100">
+                                        @if($dieset->parts_count > 0)
+                                            <button type="button"
+                                                    @click="openParts(@js($partsModalPayload))"
+                                                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">
+                                                <span class="font-mono tabular-nums">{{ $dieset->parts_count }} Part</span>
+                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                                            </button>
+                                            <div class="text-[10px] text-slate-500 mt-1 max-w-[180px] truncate" title="{{ $dieset->parts->pluck('name')->unique()->implode(', ') }}">
+                                                {{ $dieset->parts->pluck('name')->unique()->take(2)->implode(', ') }}@if($dieset->parts->pluck('name')->unique()->count() > 2), +{{ $dieset->parts->pluck('name')->unique()->count() - 2 }} lainnya @endif
+                                            </div>
+                                        @else
+                                            <a href="{{ route('master-diesets.show', $dieset->id) }}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-500 hover:text-blue-600 hover:bg-blue-50 border border-slate-200 transition">
+                                                0 Part (Tambah)
+                                            </a>
+                                        @endif
                                     </td>
 
-                                    <!-- Cooling / Gate / Mold Specs -->
+                                    <!-- Dimensi & Spek -->
                                     <td class="px-4 py-3 text-slate-600 border-r border-slate-100">
-                                        <div class="flex items-center gap-1">
+                                        <div class="font-mono text-[11px] text-slate-700 tabular-nums">{{ $dieset->dimensi_mold ?? '-' }}</div>
+                                        <div class="flex items-center gap-1 mt-1">
                                             @if($dieset->type_cooling)
-                                                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200" title="Cooling: {{ $dieset->type_cooling }}">
-                                                    {{ $dieset->type_cooling }}
-                                                </span>
+                                                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200" title="Cooling: {{ $dieset->type_cooling }}">{{ $dieset->type_cooling }}</span>
                                             @endif
                                             @if($dieset->type_gate)
-                                                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200" title="Gate: {{ $dieset->type_gate }}">
-                                                    {{ $dieset->type_gate }}
-                                                </span>
+                                                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200" title="Gate: {{ $dieset->type_gate }}">{{ $dieset->type_gate }}</span>
                                             @endif
                                             @if($dieset->type_mold)
-                                                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200" title="Mold Type: {{ $dieset->type_mold }}">
-                                                    {{ $dieset->type_mold }}
-                                                </span>
-                                            @endif
-                                            @if(!$dieset->type_cooling && !$dieset->type_gate && !$dieset->type_mold)
-                                                <span class="text-slate-400">-</span>
+                                                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200" title="Mold Type: {{ $dieset->type_mold }}">{{ $dieset->type_mold }}</span>
                                             @endif
                                         </div>
                                     </td>
-                                    
+
                                     <!-- Actions -->
                                     <td class="px-4 py-3 text-center">
                                         <div class="flex items-center justify-center space-x-1.5">
-                                            <a href="{{ route('master-diesets.show', $dieset->id) }}" 
-                                               class="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors border border-transparent hover:border-blue-200" 
+                                            <a href="{{ route('master-diesets.show', $dieset->id) }}"
+                                               class="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors border border-transparent hover:border-blue-200"
                                                title="Detail Spesifikasi Mold & Parts">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
                                             </a>
 
-                                            <button @click="editData = {
-                                                id: {{ $dieset->id }},
-                                                kode_mold: '{{ addslashes($dieset->kode_mold ?? '') }}',
-                                                name: '{{ addslashes($dieset->name ?? '') }}',
-                                                cavity: '{{ addslashes($dieset->cavity ?? '') }}',
-                                                status: '{{ addslashes($dieset->status ?? 'Active') }}',
-                                                ownership: '{{ addslashes($dieset->ownership ?? '') }}',
-                                                type_cavity: '{{ addslashes($dieset->type_cavity ?? '') }}',
-                                                production_year: '{{ addslashes($dieset->production_year ?? '') }}',
-                                                dimensi_mold: '{{ addslashes($dieset->dimensi_mold ?? '') }}',
-                                                diameter_lokating_ring: '{{ addslashes($dieset->diameter_lokating_ring ?? '') }}',
-                                                type_cooling: '{{ addslashes($dieset->type_cooling ?? '') }}',
-                                                type_eject: '{{ addslashes($dieset->type_eject ?? '') }}',
-                                                type_gate: '{{ addslashes($dieset->type_gate ?? '') }}',
-                                                type_mold: '{{ addslashes($dieset->type_mold ?? '') }}',
-                                                ukuran_naple: '{{ addslashes($dieset->ukuran_naple ?? '') }}',
-                                                qty_naple: '{{ addslashes($dieset->qty_naple ?? '') }}',
-                                                naple_std_long: '{{ addslashes($dieset->naple_std_long ?? '') }}',
-                                                jumlah_cavity_std: '{{ addslashes($dieset->jumlah_cavity_std ?? '') }}',
-                                                jumlah_piston_slider: '{{ addslashes($dieset->jumlah_piston_slider ?? '') }}',
-                                                jumlah_gasvent: '{{ addslashes($dieset->jumlah_gasvent ?? '') }}',
-                                                safety_mold: '{{ addslashes($dieset->safety_mold ?? '') }}',
-                                                qty_temp_channel_hr: '{{ addslashes($dieset->qty_temp_channel_hr ?? '') }}',
-                                                total_shoot: '{{ $dieset->total_shoot ?? 0 }}',
-                                                product_code: '{{ addslashes($dieset->product_code ?? '') }}',
-                                                description: '{{ addslashes($dieset->description ?? '') }}'
-                                            }; editTab = 'identitas'; showEditModal = true" 
-                                                    class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors border border-transparent hover:border-amber-200"
+                                            <button type="button" @click="openEdit(@js($editPayload))"
+                                                    class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors border border-transparent hover:border-amber-200 cursor-pointer"
                                                     title="Edit Data Mold">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
                                             </button>
-                                            
-                                            <button @click="deleteData = { id: {{ $dieset->id }}, name: '{{ addslashes($dieset->name) }}', kode: '{{ addslashes($dieset->kode_mold ?? '-') }}' }; showDeleteModal = true" 
-                                                    class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200"
+
+                                            <button type="button" @click="deleteData = @js($deletePayload); showDeleteModal = true"
+                                                    class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 cursor-pointer"
                                                     title="Hapus Mold">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                                             </button>
@@ -508,8 +572,21 @@
                                     <input type="text" name="ownership" list="customer-list" placeholder="Contoh: Compotec International, PT" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-2 focus:ring-blue-500">
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-bold text-gray-700 mb-1">Tahun Mold (Thn Mold)</label>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Tahun Mold Dibuat</label>
                                     <input type="text" name="production_year" placeholder="Contoh: 2022" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-2 focus:ring-blue-500 font-mono">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Bulan Terakhir Digunakan</label>
+                                    <select name="last_used_month" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-2 focus:ring-blue-500 bg-white">
+                                        <option value="">Otomatis / Belum diisi</option>
+                                        @foreach($monthOptions as $mNum => $mLabel)
+                                            <option value="{{ $mNum }}">{{ $mLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Tahun Terakhir Digunakan</label>
+                                    <input type="number" name="last_used_year" min="1990" max="2100" placeholder="Contoh: {{ date('Y') }}" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-2 focus:ring-blue-500 font-mono">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-bold text-gray-700 mb-1">Jumlah Cavity STD</label>
@@ -730,8 +807,21 @@
                                     <input type="text" name="ownership" x-model="editData.ownership" list="customer-list" placeholder="Contoh: Compotec International, PT" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-2 focus:ring-blue-500">
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-bold text-gray-700 mb-1">Tahun Mold (Thn Mold)</label>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Tahun Mold Dibuat</label>
                                     <input type="text" name="production_year" x-model="editData.production_year" placeholder="Contoh: 2022" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-2 focus:ring-blue-500 font-mono">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Bulan Terakhir Digunakan</label>
+                                    <select name="last_used_month" x-model="editData.last_used_month" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-2 focus:ring-blue-500 bg-white">
+                                        <option value="">Otomatis / Belum diisi</option>
+                                        @foreach($monthOptions as $mNum => $mLabel)
+                                            <option value="{{ $mNum }}">{{ $mLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Tahun Terakhir Digunakan</label>
+                                    <input type="number" name="last_used_year" x-model="editData.last_used_year" min="1990" max="2100" placeholder="Contoh: {{ date('Y') }}" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-2 focus:ring-blue-500 font-mono">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-bold text-gray-700 mb-1">Jumlah Cavity STD</label>
@@ -898,6 +988,79 @@
                                 Ya, Hapus Mold
                             </button>
                         </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- MODAL DAFTAR PART DALAM MOLD -->
+        <!-- =================================================================== -->
+        <div x-show="showPartsModal"
+             class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-4"
+             style="display: none;"
+             x-cloak>
+            <div class="bg-white rounded-xl shadow-lg w-full max-w-3xl overflow-hidden flex flex-col max-h-[85vh] border border-gray-200"
+                 @click.away="showPartsModal = false">
+                <div class="flex justify-between items-center px-6 py-4 border-b border-gray-200 bg-slate-50">
+                    <div>
+                        <h3 class="text-gray-900 font-bold text-base">Daftar Part dalam Mold</h3>
+                        <p class="text-xs text-gray-500 mt-0.5">
+                            <span class="font-mono font-bold text-slate-800" x-text="partsModalData.kode_mold"></span>
+                            (<span x-text="partsModalData.name"></span>)
+                        </p>
+                    </div>
+                    <button type="button" @click="showPartsModal = false" aria-label="Tutup modal" class="text-gray-400 hover:text-gray-600 p-1.5 rounded-lg hover:bg-gray-100 transition cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto">
+                    <template x-if="partsModalData.parts && partsModalData.parts.length > 0">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200 sticky top-0">
+                                <tr>
+                                    <th class="px-4 py-3 font-bold">Kode Part</th>
+                                    <th class="px-4 py-3 font-bold">Nama Part</th>
+                                    <th class="px-4 py-3 font-bold">Kategori</th>
+                                    <th class="px-4 py-3 font-bold text-center">Cavity</th>
+                                    <th class="px-4 py-3 font-bold text-right">Stok</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <template x-for="part in partsModalData.parts" :key="part.id">
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="px-4 py-2.5 font-mono font-bold text-slate-800" x-text="part.part_code"></td>
+                                        <td class="px-4 py-2.5 font-semibold text-slate-900" x-text="part.name"></td>
+                                        <td class="px-4 py-2.5 text-slate-600" x-text="part.category"></td>
+                                        <td class="px-4 py-2.5 text-center font-mono tabular-nums text-slate-700" x-text="part.cavity_number ?? '-'"></td>
+                                        <td class="px-4 py-2.5 text-right font-mono tabular-nums">
+                                            <span class="px-2 py-0.5 rounded font-bold"
+                                                  :class="part.current_stock <= part.min_stock ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'"
+                                                  x-text="part.current_stock + ' pcs'">
+                                            </span>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </template>
+                    <template x-if="!partsModalData.parts || partsModalData.parts.length === 0">
+                        <div class="p-8 text-center text-xs text-slate-500">
+                            Belum ada part terdaftar pada mold ini.
+                        </div>
+                    </template>
+                </div>
+
+                <div class="px-6 py-3.5 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
+                    <span class="text-xs text-slate-600">
+                        Total <strong class="font-mono tabular-nums text-slate-900" x-text="partsModalData.parts ? partsModalData.parts.length : 0"></strong> komponen terpasang
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" @click="showPartsModal = false" class="px-3.5 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition cursor-pointer">Tutup</button>
+                        <a :href="`/master-diesets/${partsModalData.id}`" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition">
+                            Kelola Part Mold
+                        </a>
                     </div>
                 </div>
             </div>

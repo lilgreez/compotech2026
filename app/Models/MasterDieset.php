@@ -11,6 +11,21 @@ class MasterDieset extends Model
 {
     use HasFactory, SoftDeletes;
 
+    public const MONTH_NAMES = [
+        1 => 'Januari',
+        2 => 'Februari',
+        3 => 'Maret',
+        4 => 'April',
+        5 => 'Mei',
+        6 => 'Juni',
+        7 => 'Juli',
+        8 => 'Agustus',
+        9 => 'September',
+        10 => 'Oktober',
+        11 => 'November',
+        12 => 'Desember',
+    ];
+
     protected $fillable = [
         'kode_mold',
         'name',
@@ -19,6 +34,8 @@ class MasterDieset extends Model
         'ownership',
         'type_cavity',
         'production_year',
+        'last_used_month',
+        'last_used_year',
         'dimensi_mold',
         'diameter_lokating_ring',
         'type_cooling',
@@ -37,6 +54,32 @@ class MasterDieset extends Model
         'product_code',
         'description',
     ];
+
+    protected $casts = [
+        'last_used_month' => 'integer',
+        'last_used_year' => 'integer',
+        'total_shoot' => 'integer',
+    ];
+
+    public function getMoldAgeYearsAttribute(): ?int
+    {
+        if (empty($this->production_year)) {
+            return null;
+        }
+        if (preg_match('/(19\d{2}|20\d{2})/', (string) $this->production_year, $matches)) {
+            $year = (int) $matches[1];
+            return max(0, now()->year - $year);
+        }
+        return null;
+    }
+
+    public static function formatMonthYear(?int $month, ?int $year): ?string
+    {
+        if (!$month || !$year || !isset(self::MONTH_NAMES[$month])) {
+            return null;
+        }
+        return self::MONTH_NAMES[$month] . ' ' . $year;
+    }
 
     protected static function booted(): void
     {

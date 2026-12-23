@@ -23,11 +23,11 @@ class MasterPartController extends Controller
         // Base query for catalog items (dieset_id IS NULL)
         $catalogQuery = MasterPart::whereNull('dieset_id');
 
-        // Summary KPI stats
+        // Summary KPI stats (memperhitungkan batas kritis min_stock per part)
         $totalParts = (clone $catalogQuery)->count();
         $totalStock = (clone $catalogQuery)->sum('current_stock');
-        $criticalStock = (clone $catalogQuery)->where('current_stock', '<=', 2)->count();
-        $safeStock = (clone $catalogQuery)->where('current_stock', '>', 2)->count();
+        $criticalStock = (clone $catalogQuery)->whereRaw('current_stock <= COALESCE(min_stock, 2)')->count();
+        $safeStock = (clone $catalogQuery)->whereRaw('current_stock > COALESCE(min_stock, 2)')->count();
 
         // Filtered query for the table
         $query = MasterPart::whereNull('dieset_id');
@@ -41,14 +41,54 @@ class MasterPartController extends Controller
         }
 
         if ($stockFilter === 'critical') {
-            $query->where('current_stock', '<=', 2);
+            $query->whereRaw('current_stock <= COALESCE(min_stock, 2)');
         } elseif ($stockFilter === 'safe') {
-            $query->where('current_stock', '>', 2);
+            $query->whereRaw('current_stock > COALESCE(min_stock, 2)');
         } elseif ($stockFilter === 'empty') {
             $query->where('current_stock', '<=', 0);
         }
 
-        $parts = $query->orderBy('id', 'asc')->paginate($perPage);
+        $parts = $query->orderBy('id', 'asc')->paginate($perPage)->withQueryString();
+
+        // Batch-query daftar mold yang menggunakan setiap part pada halaman ini (1 query, anti N+1)
+        $pagePartCodes = $parts->pluck('part_code')->filter()->unique()->values()->all();
+        $usagesByCode = collect();
+        if (!empty($pagePartCodes)) {
+            $usagesByCode = MasterPart::with('dieset:id,kode_mold,name,status,ownership')
+                ->whereNotNull('dieset_id')
+                ->whereIn('part_code', $pagePartCodes)
+                ->get(['id', 'dieset_id', 'part_code', 'category', 'cavity_number'])
+                ->filter(fn ($row) => $row->dieset !== null)
+                ->groupBy('part_code')
+                ->map(function ($rows) {
+                    $byMold = $rows->groupBy('dieset_id')->map(function ($moldRows) {
+                        $first = $moldRows->first();
+                        $cavities = $moldRows->pluck('cavity_number')
+                            ->filter(fn ($c) => $c !== null && $c !== '')
+                            ->unique()
+                            ->sort()
+                            ->values()
+                            ->all();
+
+                        return [
+                            'dieset_id' => $first->dieset->id,
+                            'kode_mold' => $first->dieset->kode_mold ?: '-',
+                            'name' => $first->dieset->name,
+                            'status' => $first->dieset->status,
+                            'ownership' => $first->dieset->ownership ?: '-',
+                            'qty_in_mold' => $moldRows->count(),
+                            'cavities' => $cavities,
+                            'category' => $first->category ?: '-',
+                        ];
+                    })->values();
+
+                    return [
+                        'mold_count' => $byMold->count(),
+                        'total_slots' => $rows->count(),
+                        'molds' => $byMold->all(),
+                    ];
+                });
+        }
 
         return view('admin.master-parts.index', compact(
             'parts',
@@ -58,7 +98,8 @@ class MasterPartController extends Controller
             'totalParts',
             'totalStock',
             'criticalStock',
-            'safeStock'
+            'safeStock',
+            'usagesByCode'
         ));
     }
 
@@ -69,6 +110,7 @@ class MasterPartController extends Controller
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:255',
             'current_stock' => 'nullable|integer|min:0',
+            'min_stock' => 'nullable|integer|min:0|max:99999',
             'max_shoot' => 'nullable|integer|min:0',
             'item_notes' => 'nullable|string',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
@@ -84,6 +126,7 @@ class MasterPartController extends Controller
             'name' => trim($request->name),
             'description' => $request->description ? trim($request->description) : trim($request->name),
             'current_stock' => $request->current_stock ?? 0,
+            'min_stock' => $request->filled('min_stock') ? (int) $request->min_stock : 2,
             'max_shoot' => $request->max_shoot ?? 3000000,
             'actual_shoot' => 0,
             'item_notes' => $request->item_notes,
@@ -104,6 +147,7 @@ class MasterPartController extends Controller
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:255',
             'current_stock' => 'nullable|integer|min:0',
+            'min_stock' => 'nullable|integer|min:0|max:99999',
             'max_shoot' => 'nullable|integer|min:0',
             'item_notes' => 'nullable|string',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
@@ -119,16 +163,18 @@ class MasterPartController extends Controller
 
         // Update Data Katalog Master
         $newStock = (int) ($request->current_stock ?? 0);
+        $minStock = $request->filled('min_stock') ? (int) $request->min_stock : (int) ($part->min_stock ?? 2);
         $updatePayload = [
             'part_code' => trim($request->part_code),
             'name' => trim($request->name),
             'description' => $request->description ? trim($request->description) : trim($request->name),
             'current_stock' => $newStock,
+            'min_stock' => $minStock,
             'max_shoot' => $request->max_shoot ?? 3000000,
             'item_notes' => $request->item_notes,
             'image_path' => $imagePath,
         ];
-        if ($newStock > 2) {
+        if ($newStock > $minStock) {
             $updatePayload['is_ordered'] = false;
             $updatePayload['ordered_at'] = null;
             $updatePayload['ordered_by'] = null;
@@ -136,10 +182,11 @@ class MasterPartController extends Controller
         }
         $part->update($updatePayload);
 
-        // Opsional sinkronisasi nama/deskripsi ke part yang terpasang di Mold
+        // Opsional sinkronisasi nama/deskripsi/batas kritis ke part yang terpasang di Mold
         MasterPart::whereNotNull('dieset_id')->where('part_code', $request->part_code)->update([
             'name' => trim($request->name),
             'description' => $request->description ? trim($request->description) : trim($request->name),
+            'min_stock' => $minStock,
             'max_shoot' => $request->max_shoot ?? 3000000,
             'image_path' => $imagePath,
         ]);
