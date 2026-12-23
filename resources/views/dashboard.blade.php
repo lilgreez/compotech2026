@@ -4,6 +4,7 @@
     <div
         x-data="criticalStockReminder({
             userId: {{ (int) auth()->id() }},
+            justLoggedIn: @js($justLoggedIn),
             initial: @js($criticalStockPayload),
             endpoints: {
                 fetch: @js(route('dashboard.critical-alerts')),
@@ -16,7 +17,7 @@
             csrfToken: @js(csrf_token())
         })"
         x-init="init()"
-        @keydown.escape.window="if (isOpen) closeModal()"
+        @keydown.escape.window="if (showEmailPreviewModal) { showEmailPreviewModal = false } else if (isOpen) { closeModal() }"
     >
 
     <div class="max-w-7xl mx-auto space-y-6">
@@ -67,6 +68,76 @@
                         <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                         <span>Export Status Mold</span>
                     </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Persistent Critical Stock & Procurement Status Notification Banner (Hilang otomatis hanya jika seluruh stok sudah diperbarui > 2 pcs di Moldshop) -->
+        <div
+            x-show="lowStockTotal > 0"
+            x-cloak
+            style="display: none;"
+            class="bg-white rounded-xl border border-red-200 border-l-4 border-l-red-600 px-5 py-4 shadow-sm"
+        >
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="flex items-start gap-3.5 min-w-0">
+                    <div class="p-2.5 bg-red-50 text-red-600 border border-red-200 rounded-lg shrink-0 mt-0.5">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="text-sm font-bold text-gray-900">
+                                Notifikasi Stok Spare Part Kritis
+                            </h2>
+                            <span class="px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-bold tabular-nums">
+                                <span x-text="formatNumber(lowStockTotal)"></span> Item Kritis (&le; 2 unit)
+                            </span>
+                        </div>
+                        <p class="text-xs text-gray-600 mt-1">
+                            Pengingat ini tetap tampil di Dashboard hingga seluruh stok kritis diperbarui di Moldshop (&gt; 2 unit). Update status pengadaan saat ini:
+                        </p>
+                        <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold tabular-nums">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200">
+                                Belum Diorder: <strong x-text="formatNumber(unhandledCount)"></strong>
+                            </span>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                                Requested (Menunggu PO): <strong x-text="formatNumber(procurementSummary.requested)"></strong>
+                            </span>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                                Ordered (Proses PO): <strong x-text="formatNumber(procurementSummary.ordered)"></strong>
+                            </span>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                Diterima (14hr): <strong x-text="formatNumber(procurementSummary.received_recent)"></strong>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                    <button
+                        type="button"
+                        @click="openModalManual('critical')"
+                        class="h-9 px-3 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                    >
+                        Tindak Lanjuti
+                    </button>
+                    <button
+                        type="button"
+                        @click="openModalManual('procurement')"
+                        class="h-9 px-3 bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                    >
+                        Status Pengadaan
+                    </button>
+                    <button
+                        type="button"
+                        @click="showEmailPreviewModal = true"
+                        class="h-9 px-3 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 rounded-lg text-xs font-semibold transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                        <span>Info &amp; Preview Email</span>
+                    </button>
                 </div>
             </div>
         </div>
@@ -179,6 +250,135 @@
                     <a href="{{ route('mold-requests.index') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-800 inline-flex items-center">
                         Lihat Tracker SPK <svg class="w-3 h-3 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                     </a>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Analytics Row: Mold Aktif per Penggunaan Terakhir & Ranking Kerusakan Mold -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+            <!-- Request 1: Jumlah Mold Aktif Berdasarkan Waktu Penggunaan Terakhir (Bulan & Tahun) -->
+            <div class="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm flex flex-col" x-data="{ openBucket: null }">
+                <div class="px-5 py-4 border-b border-gray-200 bg-gray-50/50 flex items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-900">Mold Aktif per Waktu Penggunaan Terakhir</h3>
+                        <p class="text-xs text-gray-500 mt-0.5">Pengelompokan {{ number_format($activeMolds) }} mold aktif berdasarkan bulan &amp; tahun terakhir digunakan</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold tabular-nums whitespace-nowrap">
+                        {{ number_format($activeMolds) }} Aktif
+                    </span>
+                </div>
+
+                <div class="divide-y divide-gray-100 flex-1">
+                    @forelse($activeMoldsByLastUsage as $bucket)
+                        <div class="bg-white">
+                            <button
+                                type="button"
+                                @click="openBucket = (openBucket === @js($bucket['key']) ? null : @js($bucket['key']))"
+                                class="w-full px-5 py-3.5 hover:bg-slate-50 transition text-left cursor-pointer"
+                            >
+                                <div class="flex items-center justify-between gap-3 mb-1.5">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="w-2 h-2 rounded-full shrink-0 {{ $bucket['is_never'] ? 'bg-slate-400' : 'bg-blue-600' }}"></span>
+                                        <span class="text-xs font-bold text-gray-900 truncate">{{ $bucket['label'] }}</span>
+                                    </div>
+                                    <div class="flex items-center gap-2.5 shrink-0 tabular-nums">
+                                        <span class="text-xs font-bold text-gray-900">{{ number_format($bucket['count']) }} Mold</span>
+                                        <span class="text-[11px] font-semibold text-gray-500 w-11 text-right">{{ $bucket['percent'] }}%</span>
+                                        <svg class="w-4 h-4 text-gray-400 transition-transform duration-150" :class="openBucket === @js($bucket['key']) ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                                        </svg>
+                                    </div>
+                                </div>
+                                <div class="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
+                                    <div class="h-1.5 rounded-full {{ $bucket['is_never'] ? 'bg-slate-400' : 'bg-blue-600' }}" style="width: {{ max(4, $bucket['percent']) }}%"></div>
+                                </div>
+                            </button>
+
+                            <!-- Expandable List of Molds in Month/Year -->
+                            <div x-show="openBucket === @js($bucket['key'])" x-cloak style="display: none;" class="px-5 pb-3.5 pt-1 bg-slate-50/70 border-t border-gray-100">
+                                <div class="max-h-52 overflow-y-auto divide-y divide-gray-200/70 rounded-lg border border-gray-200 bg-white">
+                                    @foreach($bucket['molds'] as $m)
+                                        <a href="{{ route('dieset-status.show', $m['id']) }}" class="px-3.5 py-2 flex items-center justify-between gap-3 hover:bg-blue-50/50 transition text-xs">
+                                            <div class="min-w-0">
+                                                <span class="font-bold text-slate-800 mr-1.5">{{ $m['kode_mold'] }}</span>
+                                                <span class="text-gray-700 truncate">{{ $m['name'] }}</span>
+                                            </div>
+                                            <span class="text-[11px] text-gray-500 shrink-0 tabular-nums">{{ $m['last_used_label'] }}</span>
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
+                    @empty
+                        <div class="p-8 text-center text-xs text-gray-400">
+                            Belum ada data mold aktif pada sistem.
+                        </div>
+                    @endforelse
+                </div>
+
+                <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
+                    <span>Klik baris bulan untuk melihat daftar mold di periode tersebut.</span>
+                    <a href="{{ route('dieset-status.index') }}" class="font-semibold text-blue-600 hover:underline whitespace-nowrap">Lihat Semua →</a>
+                </div>
+            </div>
+
+            <!-- Request 3: Informasi Mold Paling Banyak Mengalami Kerusakan -->
+            <div class="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm flex flex-col">
+                <div class="px-5 py-4 border-b border-gray-200 bg-gray-50/50 flex items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-900">Mold Paling Banyak Mengalami Kerusakan</h3>
+                        <p class="text-xs text-gray-500 mt-0.5">Analisa histori kerusakan (Inspeksi Repair/Replace + Tiket Perbaikan)</p>
+                    </div>
+                    <a href="{{ route('monitoring') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-800 whitespace-nowrap">
+                        Detail Histori →
+                    </a>
+                </div>
+
+                <div class="divide-y divide-gray-100 flex-1">
+                    @forelse($topDamagedMolds as $rankIdx => $dmg)
+                        <div class="px-5 py-3 hover:bg-slate-50/80 transition">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex items-start gap-2.5 min-w-0">
+                                    <span class="w-6 h-6 rounded-md text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums mt-0.5 {{ $rankIdx < 3 ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-slate-100 text-slate-700 border border-slate-200' }}">
+                                        #{{ $rankIdx + 1 }}
+                                    </span>
+                                    <div class="min-w-0">
+                                        <a href="{{ route('monitoring.show', $dmg['id']) }}" class="text-xs font-bold text-gray-900 hover:text-blue-600 transition block truncate" title="{{ $dmg['name'] }}">
+                                            <span class="text-slate-500 font-semibold mr-1">{{ $dmg['kode_mold'] }}</span> {{ $dmg['name'] }}
+                                        </a>
+                                        <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold tabular-nums">
+                                            @if($dmg['repair_count'] > 0)
+                                                <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">Repair: {{ $dmg['repair_count'] }}</span>
+                                            @endif
+                                            @if($dmg['replace_count'] > 0)
+                                                <span class="px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200">Replace: {{ $dmg['replace_count'] }}</span>
+                                            @endif
+                                            @if($dmg['ticket_count'] > 0)
+                                                <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">Tiket: {{ $dmg['ticket_count'] }}</span>
+                                            @endif
+                                            <span class="text-gray-400 font-normal">Terakhir: {{ $dmg['last_damage_label'] }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="text-right shrink-0 tabular-nums">
+                                    <span class="text-sm font-bold {{ $rankIdx < 3 ? 'text-red-600' : 'text-gray-900' }}">{{ $dmg['total_damages'] }}</span>
+                                    <span class="text-[11px] text-gray-500">kasus</span>
+                                </div>
+                            </div>
+                            <div class="mt-2 pl-8">
+                                <div class="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
+                                    <div class="h-1.5 rounded-full {{ $rankIdx < 3 ? 'bg-red-600' : 'bg-amber-500' }}" style="width: {{ $dmg['bar_percent'] }}%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    @empty
+                        <div class="p-8 text-center text-xs text-gray-400">
+                            Belum ada histori kerusakan mold yang tercatat pada sistem.
+                        </div>
+                    @endforelse
                 </div>
             </div>
 
@@ -439,27 +639,27 @@
             <!-- Modal Header -->
             <div class="px-6 py-4 bg-white border-b border-gray-200 flex items-start justify-between gap-4">
                 <div class="flex items-start gap-3.5 min-w-0">
-                    <div class="p-2.5 rounded-lg shrink-0" :class="unhandledCount > 0 ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-emerald-50 text-emerald-600 border border-emerald-200'">
-                        <svg x-show="unhandledCount > 0" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div class="p-2.5 rounded-lg shrink-0" :class="lowStockTotal > 0 ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-emerald-50 text-emerald-600 border border-emerald-200'">
+                        <svg x-show="lowStockTotal > 0" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
                         </svg>
-                        <svg x-show="unhandledCount === 0" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg x-show="lowStockTotal === 0" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                         </svg>
                     </div>
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
                             <h2 id="critical-stock-modal-title" class="text-base sm:text-lg font-bold text-gray-900">
-                                Pengingat Stok Spare Part Kritis
+                                Pengingat Stok Kritis &amp; Update Pengadaan Part
                             </h2>
                             <span
                                 class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold tabular-nums border"
-                                :class="unhandledCount > 0 ? 'bg-red-50 text-red-700 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'"
-                                x-text="unhandledCount > 0 ? `${formatNumber(unhandledCount)} Item Belum Ditangani` : 'Semua Tertangani'"
+                                :class="lowStockTotal > 0 ? 'bg-red-50 text-red-700 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'"
+                                x-text="lowStockTotal > 0 ? `${formatNumber(lowStockTotal)} Stok Kritis` : 'Semua Stok Aman'"
                             ></span>
                         </div>
                         <p class="text-xs text-gray-500 mt-1">
-                            Reminder otomatis setiap 3 jam. Item akan berhenti muncul setelah stok direvisi (&gt; 2 unit) atau dimasukkan ke List Order.
+                            Muncul otomatis setiap login &amp; tiap 3 jam. Notifikasi berhenti otomatis setelah stok diperbarui (&gt; 2 unit) di Moldshop.
                         </p>
                     </div>
                 </div>
@@ -476,14 +676,47 @@
                 </button>
             </div>
 
+            <!-- Modal Navigation Tabs (Stok Kritis vs Update Status Pengadaan Part) -->
+            <div class="px-6 pt-3 bg-slate-50 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        @click="activeModalTab = 'critical'"
+                        class="px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition cursor-pointer inline-flex items-center gap-1.5"
+                        :class="activeModalTab === 'critical' ? 'border-red-600 text-red-700 bg-white' : 'border-transparent text-gray-600 hover:text-gray-900'"
+                    >
+                        <span>Stok Kritis Belum Diorder</span>
+                        <span class="px-1.5 py-0.5 rounded text-[11px] font-bold tabular-nums" :class="activeModalTab === 'critical' ? 'bg-red-50 text-red-700' : 'bg-gray-200 text-gray-700'" x-text="formatNumber(unhandledCount)"></span>
+                    </button>
+                    <button
+                        type="button"
+                        @click="activeModalTab = 'procurement'"
+                        class="px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition cursor-pointer inline-flex items-center gap-1.5"
+                        :class="activeModalTab === 'procurement' ? 'border-blue-600 text-blue-700 bg-white' : 'border-transparent text-gray-600 hover:text-gray-900'"
+                    >
+                        <span>Update Status Pengadaan Part</span>
+                        <span class="px-1.5 py-0.5 rounded text-[11px] font-bold tabular-nums" :class="activeModalTab === 'procurement' ? 'bg-blue-50 text-blue-700' : 'bg-gray-200 text-gray-700'" x-text="formatNumber(recentOrders.length)"></span>
+                    </button>
+                </div>
+
+                <button
+                    type="button"
+                    @click="closeModal(); showEmailPreviewModal = true"
+                    class="mb-2 text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer inline-flex items-center gap-1"
+                >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                    <span>Penerima &amp; Preview Email</span>
+                </button>
+            </div>
+
             <!-- Feedback Banner -->
             <div x-show="feedbackMessage" x-cloak style="display: none;" class="px-6 py-2.5 border-b text-xs font-medium flex items-center justify-between gap-3" :class="feedbackType === 'error' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'">
                 <span x-text="feedbackMessage"></span>
                 <button type="button" @click="feedbackMessage = ''" class="text-current opacity-70 hover:opacity-100 cursor-pointer font-bold">Tutup</button>
             </div>
 
-            <!-- Filter & Summary Toolbar -->
-            <div x-show="unhandledCount > 0" class="px-6 py-3.5 bg-slate-50 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <!-- Filter & Summary Toolbar (Tab 1 Only) -->
+            <div x-show="activeModalTab === 'critical' && unhandledCount > 0" class="px-6 py-3.5 bg-slate-50 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="relative flex-1 max-w-md">
                     <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
@@ -525,6 +758,8 @@
 
             <!-- Modal Body (Scrollable List / Empty State) -->
             <div class="flex-1 overflow-y-auto bg-white">
+                <!-- TAB 1: STOK KRITIS BELUM DIORDER -->
+                <div x-show="activeModalTab === 'critical'">
                 <!-- Resolved / Empty State -->
                 <template x-if="unhandledCount === 0">
                     <div class="px-6 py-12 text-center max-w-md mx-auto">
@@ -535,7 +770,7 @@
                         </div>
                         <h3 class="text-sm font-bold text-gray-900">Semua Item Stok Kritis Sudah Ditangani</h3>
                         <p class="text-xs text-gray-500 mt-1.5">
-                            Seluruh spare part kritis telah direvisi stoknya (&gt; 2 unit) atau dimasukkan ke List Order. Pop-up pengingat otomatis tidak akan muncul lagi selama tidak ada item kritis baru.
+                            Seluruh spare part kritis telah direvisi stoknya (&gt; 2 unit) atau dimasukkan ke List Order. Pantau perkembangan pengadaannya di tab <strong>Update Status Pengadaan Part</strong>.
                         </p>
                     </div>
                 </template>
@@ -675,6 +910,64 @@
                         </button>
                     </div>
                 </div>
+                </div><!-- END TAB 1 -->
+
+                <!-- TAB 2: UPDATE STATUS PENGADAAN PART -->
+                <div x-show="activeModalTab === 'procurement'" x-cloak style="display: none;">
+                    <div class="px-6 py-3.5 bg-slate-50 border-b border-gray-200 grid grid-cols-3 gap-3 text-xs tabular-nums">
+                        <div class="p-3 bg-white rounded-lg border border-amber-200">
+                            <p class="text-[11px] text-amber-700 font-semibold">Requested (Menunggu PO)</p>
+                            <p class="text-lg font-bold text-amber-600 mt-0.5" x-text="formatNumber(procurementSummary.requested)"></p>
+                        </div>
+                        <div class="p-3 bg-white rounded-lg border border-blue-200">
+                            <p class="text-[11px] text-blue-700 font-semibold">Ordered (Dalam Proses)</p>
+                            <p class="text-lg font-bold text-blue-600 mt-0.5" x-text="formatNumber(procurementSummary.ordered)"></p>
+                        </div>
+                        <div class="p-3 bg-white rounded-lg border border-emerald-200">
+                            <p class="text-[11px] text-emerald-700 font-semibold">Received (14 Hari Terakhir)</p>
+                            <p class="text-lg font-bold text-emerald-600 mt-0.5" x-text="formatNumber(procurementSummary.received_recent)"></p>
+                        </div>
+                    </div>
+
+                    <template x-if="recentOrders.length === 0">
+                        <div class="px-6 py-10 text-center text-xs text-gray-500">
+                            Belum ada catatan pengadaan spare part pada List Order.
+                        </div>
+                    </template>
+
+                    <div x-show="recentOrders.length > 0" class="divide-y divide-gray-100">
+                        <template x-for="ord in recentOrders" :key="ord.id">
+                            <div class="px-6 py-3.5 hover:bg-slate-50/70 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="font-mono text-xs font-bold text-gray-900" x-text="ord.order_number"></span>
+                                        <span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-800" x-text="ord.part_code"></span>
+                                        <span class="text-xs font-semibold text-gray-900 truncate" x-text="ord.part_name"></span>
+                                    </div>
+                                    <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-500 tabular-nums">
+                                        <span>Qty Order: <strong class="text-gray-800" x-text="`${ord.order_qty} unit`"></strong></span>
+                                        <span>Stok Kini: <strong :class="ord.current_stock <= 2 ? 'text-red-600' : 'text-emerald-700'" x-text="`${ord.current_stock} unit`"></strong></span>
+                                        <span>PO: <strong class="text-gray-700" x-text="ord.po_number"></strong></span>
+                                        <span>Supplier: <strong class="text-gray-700" x-text="ord.supplier"></strong></span>
+                                        <span>Target: <strong class="text-gray-700" x-text="ord.expected_date"></strong></span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <span
+                                        class="px-2.5 py-1 rounded-md text-[11px] font-bold border"
+                                        :class="{
+                                            'bg-amber-50 text-amber-700 border-amber-200': ord.status === 'Requested',
+                                            'bg-blue-50 text-blue-700 border-blue-200': ord.status === 'Ordered',
+                                            'bg-emerald-50 text-emerald-700 border-emerald-200': ord.status === 'Received',
+                                            'bg-gray-100 text-gray-600 border-gray-200': ord.status === 'Cancelled'
+                                        }"
+                                        x-text="ord.status"
+                                    ></span>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
             </div>
 
             <!-- Modal Footer -->
@@ -742,6 +1035,207 @@
         </div>
     </div>
 
+    <!-- Modal: Info Penerima & Preview Tampilan Email Notifikasi (Request 2B) -->
+    <div
+        x-show="showEmailPreviewModal"
+        x-cloak
+        style="display: none;"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="email-preview-modal-title"
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60"
+        @click.self="showEmailPreviewModal = false"
+    >
+        <div class="bg-white border border-gray-200 rounded-xl shadow-lg w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+            <!-- Header -->
+            <div class="px-6 py-4 bg-white border-b border-gray-200 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 rounded-lg bg-blue-50 text-blue-600 border border-blue-200 shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                    </div>
+                    <div>
+                        <h2 id="email-preview-modal-title" class="text-base font-bold text-gray-900">Info Penerima &amp; Preview Email Notifikasi</h2>
+                        <p class="text-xs text-gray-500 mt-0.5">Daftar PIC penerima email peringatan stok kritis beserta pratinjau tampilan email yang dikirimkan sistem.</p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    @click="showEmailPreviewModal = false"
+                    class="w-9 h-9 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 flex items-center justify-center cursor-pointer shrink-0"
+                >
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <!-- Content -->
+            <div class="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/50">
+                <!-- Section 1: Penerima Email Notifikasi -->
+                <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                    <div class="px-5 py-3.5 border-b border-gray-200 bg-gray-50/70 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-gray-700">Daftar Penerima Email Notifikasi</h3>
+                            <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold tabular-nums">
+                                {{ $activeEmailRecipients->count() }} Aktif
+                            </span>
+                        </div>
+                        @if(auth()->user()->hasRole('Admin'))
+                            <a href="{{ route('email-reports.index') }}" class="text-xs font-semibold text-blue-600 hover:underline">
+                                Kelola Penerima Email →
+                            </a>
+                        @endif
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left whitespace-nowrap">
+                            <thead class="text-[11px] text-gray-500 uppercase bg-gray-50 border-b border-gray-200">
+                                <tr>
+                                    <th class="px-4 py-2.5 font-semibold">Nama PIC / Jabatan</th>
+                                    <th class="px-4 py-2.5 font-semibold">Alamat Email</th>
+                                    <th class="px-4 py-2.5 font-semibold text-center">Status Penerima</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                @forelse($emailRecipients as $rec)
+                                    <tr>
+                                        <td class="px-4 py-2.5 font-semibold text-gray-900">{{ $rec->full_name }}</td>
+                                        <td class="px-4 py-2.5 text-gray-700">{{ $rec->email }}</td>
+                                        <td class="px-4 py-2.5 text-center">
+                                            <span class="px-2 py-0.5 rounded text-[11px] font-semibold border {{ $rec->status === 'Aktif' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200' }}">
+                                                {{ $rec->status }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="3" class="px-4 py-5 text-center text-gray-500">
+                                            Belum ada email penerima terdaftar di menu Email Report.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Section 2: Preview Tampilan Email Notifikasi -->
+                <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                    <div class="px-5 py-3.5 border-b border-gray-200 bg-gray-50/70">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-700">Preview Tampilan Email Notifikasi</h3>
+                        <div class="mt-2.5 space-y-1 text-xs text-gray-600">
+                            <div><span class="font-semibold text-gray-500 inline-block w-20">Dari:</span> <span class="text-gray-900 font-medium">{{ $emailPreviewMeta['from_name'] }} &lt;{{ $emailPreviewMeta['from_address'] }}&gt;</span></div>
+                            <div>
+                                <span class="font-semibold text-gray-500 inline-block w-20">Kepada:</span>
+                                <span class="text-gray-900 font-medium">
+                                    {{ $activeEmailRecipients->isNotEmpty() ? $activeEmailRecipients->pluck('email')->implode(', ') : 'Belum ada penerima aktif' }}
+                                </span>
+                            </div>
+                            <div><span class="font-semibold text-gray-500 inline-block w-20">Subjek:</span> <span class="text-gray-900 font-bold">{{ $emailPreviewMeta['subject'] }}</span></div>
+                            <div class="flex items-center">
+                                <span class="font-semibold text-gray-500 inline-block w-20">Lampiran:</span>
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[11px]">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
+                                    {{ $emailPreviewMeta['attachment'] }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Rendered Email Preview Card (Matches emails/low-stock.blade.php) -->
+                    <div class="p-5 bg-slate-100">
+                        <div class="max-w-2xl mx-auto bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
+                            <div class="bg-[#1e2433] px-6 py-5 text-white">
+                                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">PT. INA FORMA ULTIMA — DIECAST APPLICATION SYSTEM (DAS)</p>
+                                <h4 class="text-base font-bold mt-1">Laporan Peringatan Stok Kritis Spare Part Mold</h4>
+                            </div>
+                            <div class="p-6 text-xs text-gray-700 space-y-4">
+                                <p>Yth. <strong class="text-gray-900">Supervisor / PIC Moldshop PT. Ina Forma Ultima</strong>,</p>
+                                <p class="leading-relaxed">
+                                    Sistem DAS mendeteksi sebanyak <strong class="text-red-600 tabular-nums">{{ number_format($lowStockParts) }} item spare part</strong> dalam kondisi <strong>Stok Kritis (&le; 2 unit)</strong> per tanggal <strong>{{ $emailPreviewMeta['sent_at'] }}</strong>. Mohon segera dilakukan tindak lanjut pengadaan atau revisi stok di Moldshop.
+                                </p>
+
+                                <div class="grid grid-cols-3 gap-2.5 text-center tabular-nums">
+                                    <div class="p-2.5 rounded-lg bg-red-50 border border-red-200">
+                                        <div class="text-[10px] font-bold uppercase text-red-800">Total Kritis</div>
+                                        <div class="text-lg font-bold text-red-600 mt-0.5" x-text="formatNumber(lowStockTotal)">{{ number_format($lowStockParts) }}</div>
+                                    </div>
+                                    <div class="p-2.5 rounded-lg bg-blue-50 border border-blue-200">
+                                        <div class="text-[10px] font-bold uppercase text-blue-800">Sudah List Order</div>
+                                        <div class="text-lg font-bold text-blue-600 mt-0.5" x-text="formatNumber(orderedCount)">0</div>
+                                    </div>
+                                    <div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200">
+                                        <div class="text-[10px] font-bold uppercase text-amber-800">Belum Diorder</div>
+                                        <div class="text-lg font-bold text-amber-600 mt-0.5" x-text="formatNumber(unhandledCount)">0</div>
+                                    </div>
+                                </div>
+
+                                @if(!empty($emailPreviewMeta['sample_items']))
+                                    <div>
+                                        <p class="text-[11px] font-bold uppercase text-gray-500 mb-2">Ringkasan Item Paling Kritis (Top {{ count($emailPreviewMeta['sample_items']) }})</p>
+                                        <div class="overflow-x-auto border border-gray-200 rounded-lg">
+                                            <table class="w-full text-xs text-left">
+                                                <thead class="bg-gray-50 text-[11px] text-gray-500 border-b border-gray-200">
+                                                    <tr>
+                                                        <th class="px-3 py-2 font-semibold">Kode Part</th>
+                                                        <th class="px-3 py-2 font-semibold">Nama Part</th>
+                                                        <th class="px-3 py-2 font-semibold text-center">Stok</th>
+                                                        <th class="px-3 py-2 font-semibold text-center">Status</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody class="divide-y divide-gray-100">
+                                                    @foreach($emailPreviewMeta['sample_items'] as $sItem)
+                                                        <tr>
+                                                            <td class="px-3 py-2 font-bold text-gray-900">{{ $sItem['part_code'] }}</td>
+                                                            <td class="px-3 py-2 text-gray-700">{{ $sItem['name'] }}</td>
+                                                            <td class="px-3 py-2 text-center font-bold text-red-600 tabular-nums">{{ $sItem['current_stock'] }} unit</td>
+                                                            <td class="px-3 py-2 text-center">
+                                                                @if($sItem['is_ordered'])
+                                                                    <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold text-[10px]">List Order</span>
+                                                                @else
+                                                                    <span class="px-2 py-0.5 rounded bg-red-50 text-red-700 font-semibold text-[10px]">Perlu Order</span>
+                                                                @endif
+                                                            </td>
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                @endif
+
+                                <p class="text-gray-600">Daftar lengkap seluruh spare part kritis terlampir dalam file Excel (<strong>{{ $emailPreviewMeta['attachment'] }}</strong>).</p>
+
+                                <div class="flex flex-wrap gap-2 pt-1">
+                                    <span class="px-3.5 py-2 rounded-lg bg-blue-600 text-white font-bold text-xs">Buka Daftar Stok Kritis</span>
+                                    <span class="px-3.5 py-2 rounded-lg bg-gray-100 text-gray-800 border border-gray-300 font-bold text-xs">Buka List Order</span>
+                                </div>
+                            </div>
+                            <div class="px-6 py-3 bg-gray-50 border-t border-gray-200 text-[11px] text-gray-500">
+                                Email ini dikirimkan secara otomatis oleh Diecast Application System (DAS) PT. Ina Forma Ultima. Mohon tidak membalas email ini.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-6 py-3.5 bg-white border-t border-gray-200 flex items-center justify-between gap-3">
+                <div class="text-xs text-gray-500">
+                    Pengiriman email dapat dipicu melalui tombol <strong>Request Order SPV</strong> di halaman Parts Stock.
+                </div>
+                <div class="flex items-center gap-2">
+                    @if(auth()->user()->hasRole('Admin') || auth()->user()->hasRole('Supervisor'))
+                        <a href="{{ route('parts-stock.index', ['tab' => 'low']) }}" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition">
+                            Kirim via Parts Stock
+                        </a>
+                    @endif
+                    <button type="button" @click="showEmailPreviewModal = false" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold cursor-pointer">
+                        Tutup
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     </div>
 
     <!-- Micro-Script: Realtime Clock & 3-Hour Critical Stock Reminder -->
@@ -752,6 +1246,9 @@
 
             return {
                 isOpen: false,
+                showEmailPreviewModal: false,
+                activeModalTab: 'critical',
+                justLoggedIn: Boolean(config.justLoggedIn),
                 isLoading: false,
                 isBulkOrdering: false,
                 confirmOrderAll: false,
@@ -759,6 +1256,13 @@
                 csrfToken: config.csrfToken,
 
                 items: config.initial.items || [],
+                recentOrders: config.initial.recent_orders || [],
+                procurementSummary: config.initial.procurement_summary || {
+                    requested: 0,
+                    ordered: 0,
+                    received_recent: 0,
+                    total_active_orders: 0
+                },
                 unhandledCount: Number(config.initial.unhandled_count || 0),
                 orderedCount: Number(config.initial.ordered_count || 0),
                 lowStockTotal: Number(config.initial.low_stock_total || 0),
@@ -813,11 +1317,16 @@
                 },
 
                 init() {
-                    if (this.unhandledCount === 0) {
+                    if (this.lowStockTotal === 0) {
                         localStorage.removeItem(storageKey);
-                    } else {
+                    } else if (this.justLoggedIn) {
+                        // Setiap kali user baru login, langsung tampilkan notifikasi stok kritis & update status pengadaan
+                        this.activeModalTab = this.unhandledCount > 0 ? 'critical' : 'procurement';
+                        this.isOpen = true;
+                    } else if (this.unhandledCount > 0) {
                         const nextAt = Number(localStorage.getItem(storageKey) || 0);
                         if (!nextAt || Date.now() >= nextAt) {
+                            this.activeModalTab = 'critical';
                             this.isOpen = true;
                         }
                     }
@@ -832,9 +1341,10 @@
                     }, 60 * 1000);
                 },
 
-                openModalManual() {
+                openModalManual(tab = 'critical') {
                     this.feedbackMessage = '';
                     this.confirmOrderAll = false;
+                    this.activeModalTab = tab;
                     this.isOpen = true;
                 },
 
@@ -851,6 +1361,8 @@
 
                 applyPayload(payload) {
                     this.items = payload.items || [];
+                    this.recentOrders = payload.recent_orders || [];
+                    this.procurementSummary = payload.procurement_summary || this.procurementSummary;
                     this.unhandledCount = Number(payload.unhandled_count || 0);
                     this.orderedCount = Number(payload.ordered_count || 0);
                     this.lowStockTotal = Number(payload.low_stock_total || 0);

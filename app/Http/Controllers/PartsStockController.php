@@ -77,7 +77,7 @@ class PartsStockController extends Controller
         // Ambil daftar email supervisor aktif
         $spvEmails = DB::table('email_reports')->where('status', 'Aktif')->pluck('email')->toArray();
         if (empty($spvEmails)) {
-            $spvEmails = ['supervisor.tooling@compotech.com'];
+            $spvEmails = ['supervisor@ifu.com'];
         }
 
         return view('parts-stock.index', compact(
@@ -109,7 +109,7 @@ class PartsStockController extends Controller
         // 2. Ambil daftar email dari tabel email_reports
         $emails = DB::table('email_reports')->where('status', 'Aktif')->pluck('email')->toArray();
         if (empty($emails)) {
-            $emails = ['supervisor.tooling@compotech.com']; 
+            $emails = ['supervisor@ifu.com'];
         }
 
         // 3. Hitung jumlah part low stock

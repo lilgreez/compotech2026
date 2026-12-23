@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Models\MasterPart;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Attachment;
@@ -13,47 +14,53 @@ class LowStockMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public $excelPath;
+    public string $excelPath;
+    public int $criticalCount;
+    public int $orderedCount;
+    public int $unhandledCount;
+    public string $sentAt;
+    public array $sampleItems;
 
-    public function __construct($excelPath)
+    public function __construct(string $excelPath)
     {
         $this->excelPath = $excelPath;
+        $this->criticalCount = MasterPart::where('current_stock', '<=', 2)->count();
+        $this->orderedCount = MasterPart::where('current_stock', '<=', 2)->where('is_ordered', true)->count();
+        $this->unhandledCount = max(0, $this->criticalCount - $this->orderedCount);
+        $this->sentAt = now()->format('d M Y, H:i') . ' WIB';
+        $this->sampleItems = MasterPart::where('current_stock', '<=', 2)
+            ->orderBy('current_stock', 'asc')
+            ->orderBy('part_code', 'asc')
+            ->limit(5)
+            ->get(['part_code', 'name', 'current_stock', 'is_ordered'])
+            ->map(fn ($p) => [
+                'part_code' => $p->part_code ?: '-',
+                'name' => $p->name,
+                'current_stock' => (int) $p->current_stock,
+                'is_ordered' => (bool) $p->is_ordered,
+            ])
+            ->all();
     }
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Laporan Minimum Stock Dieset - ' . date('d-m-Y H:i'),
+            subject: '[DAS PT. Ina Forma Ultima] Peringatan Stok Kritis Spare Part (' . $this->criticalCount . ' Item) - ' . now()->format('d-m-Y H:i'),
         );
     }
 
     public function content(): Content
     {
-        // Kita akan menggunakan view HTML sederhana yang digenerate langsung
         return new Content(
-            htmlString: '
-                <div style="font-family: Arial, sans-serif; color: #333;">
-                    <p>Hi,</p>
-                    <p>Terlampir Laporan Minimum Stock Dieset Pada Tanggal : <b>' . date('d-m-Y H:i:s') . '</b></p>
-                    <p>Silahkan Mendownload File XLS Lampiran.</p>
-                    <br>
-                    <p>Untuk informasi lebih lanjut, Silahkan mengklik <a href="'.route('parts-stock.index', ['tab' => 'low']).'">alamat ini</a>.</p>
-                    <br>
-                    <p>Email ini dikirimkan secara otomatis. Harap tidak me-replay email ini.<br>
-                    Jika ada kesalahan informasi harap hubungi Admin.</p>
-                    <br>
-                    <p>Good luck!</p>
-                </div>
-            '
+            view: 'emails.low-stock',
         );
     }
 
     public function attachments(): array
     {
-        // Melampirkan file Excel yang sudah di-generate
-        return[
+        return [
             Attachment::fromStorage($this->excelPath)
-                ->as('LessStockDiesetParts.xlsx')
+                ->as('LessStockMoldParts_' . now()->format('Ymd') . '.xlsx')
                 ->withMime('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
         ];
     }
