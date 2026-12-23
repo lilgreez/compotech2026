@@ -27,16 +27,23 @@
                 </div>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('inspections.create', ['dieset_id' => $dieset->id]) }}"
+                   class="inline-flex items-center px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors shadow-sm whitespace-nowrap">
+                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    Input Checksheet
+                </a>
                 <a href="{{ route('repair-tickets.index') }}" 
-                   class="inline-flex items-center px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-gray-300 rounded-lg hover:bg-slate-50 transition-colors shadow-sm">
+                   class="inline-flex items-center px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-gray-300 rounded-lg hover:bg-slate-50 transition-colors shadow-sm whitespace-nowrap">
                     <svg class="w-4 h-4 mr-1.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
                     </svg>
                     Tiket Perbaikan
                 </a>
                 <a href="{{ route('dieset-status.show', $dieset->id) }}" 
-                   class="inline-flex items-center px-3.5 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors shadow-sm">
+                   class="inline-flex items-center px-3.5 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors shadow-sm whitespace-nowrap">
                     <svg class="w-4 h-4 mr-1.5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
@@ -48,6 +55,12 @@
     </div>
 
     <div class="p-6 max-w-[95rem] mx-auto space-y-6">
+        @if (session('success'))
+            <div class="bg-emerald-50 text-emerald-800 px-4 py-3.5 rounded-xl text-sm font-medium border border-emerald-200 flex items-center gap-3">
+                <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <span>{{ session('success') }}</span>
+            </div>
+        @endif
         
         {{-- Mold Technical Specifications & Inspection Overview Card --}}
         <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
@@ -172,6 +185,14 @@
                                     <td class="px-4 py-3 text-center border-r border-gray-100">
                                         <div class="font-mono font-semibold text-gray-800">{{ $history->inspection_date->format('Y-m-d') }}</div>
                                         <div class="text-[10px] text-gray-400 font-mono mt-0.5">{{ $history->inspection_date->format('H:i') }} • {{ $history->inspection_date->diffForHumans() }}</div>
+                                        @if($history->checksheet_code)
+                                            <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold font-mono">
+                                                {{ $history->checksheet_code }}
+                                            </div>
+                                        @endif
+                                        @if($history->shift)
+                                            <div class="text-[10px] text-gray-500 mt-0.5">{{ $history->shift }}</div>
+                                        @endif
                                     </td>
                                     
                                     {{-- Komponen Part --}}
@@ -243,6 +264,28 @@
                                                 <span class="font-bold text-gray-500 text-[10px] uppercase tracking-wider block mb-0.5">Detil Pemeriksaan:</span>
                                                 {{ $history->damage_details }}
                                             </div>
+                                        @endif
+                                        @if(is_array($history->checksheet_items) && count($history->checksheet_items) > 0)
+                                            <details class="mt-1.5 bg-blue-50/50 border border-blue-200/80 rounded p-2 text-[11px]">
+                                                <summary class="cursor-pointer font-semibold text-blue-800 select-none">
+                                                    Lihat Hasil Checksheet ({{ count($history->checksheet_items) }} Poin)
+                                                </summary>
+                                                <ul class="mt-1.5 space-y-1 border-t border-blue-100 pt-1.5">
+                                                    @foreach($history->checksheet_items as $cp)
+                                                        <li class="flex items-start justify-between gap-2">
+                                                            <span class="text-gray-700">
+                                                                <strong>{{ $cp['area'] ?? '-' }}:</strong> {{ $cp['item'] ?? '-' }}
+                                                                @if(!empty($cp['note']))
+                                                                    <em class="text-gray-500">({{ $cp['note'] }})</em>
+                                                                @endif
+                                                            </span>
+                                                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 {{ ($cp['result'] ?? '') === 'OK' ? 'bg-emerald-100 text-emerald-800' : (($cp['result'] ?? '') === 'NG' ? 'bg-red-100 text-red-800' : 'bg-gray-200 text-gray-700') }}">
+                                                                {{ $cp['result'] ?? '-' }}
+                                                            </span>
+                                                        </li>
+                                                    @endforeach
+                                                </ul>
+                                            </details>
                                         @endif
                                     </td>
                                     

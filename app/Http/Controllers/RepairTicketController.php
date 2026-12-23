@@ -2,26 +2,28 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MasterDieset;
+use App\Models\MasterInspection;
 use App\Models\RepairTicket;
 use App\Models\RepairTicketLog;
-use App\Models\MasterDieset;
-use App\Models\MasterPart;
 use App\Models\User;
-use Illuminate\Http\Request;
-use Illuminate\View\View;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
 
 class RepairTicketController extends Controller
 {
     public function index(Request $request): View
     {
-        $search = $request->input('search');
+        $search = trim((string) $request->input('search', ''));
         $statusFilter = $request->input('status', 'all');
         $priorityFilter = $request->input('priority', 'all');
         $perPage = (int) $request->input('per_page', 10);
-        if (!in_array($perPage, [10, 25, 50, 100])) {
+        if (!in_array($perPage, [10, 25, 50, 100], true)) {
             $perPage = 10;
         }
 
@@ -37,22 +39,23 @@ class RepairTicketController extends Controller
 
         $query = RepairTicket::with(['dieset', 'part', 'reporter', 'technician']);
 
-        if ($search) {
+        if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('ticket_number', 'like', "%{$search}%")
-                  ->orWhere('issue_description', 'like', "%{$search}%")
-                  ->orWhere('technician_notes', 'like', "%{$search}%")
-                  ->orWhereHas('dieset', function ($sub) use ($search) {
-                      $sub->where('name', 'like', "%{$search}%")
-                          ->orWhere('kode_mold', 'like', "%{$search}%")
-                          ->orWhere('ownership', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('technician', function ($sub) use ($search) {
-                      $sub->where('name', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('reporter', function ($sub) use ($search) {
-                      $sub->where('name', 'like', "%{$search}%");
-                  });
+                    ->orWhere('damage_type', 'like', "%{$search}%")
+                    ->orWhere('issue_description', 'like', "%{$search}%")
+                    ->orWhere('technician_notes', 'like', "%{$search}%")
+                    ->orWhereHas('dieset', function ($sub) use ($search) {
+                        $sub->where('name', 'like', "%{$search}%")
+                            ->orWhere('kode_mold', 'like', "%{$search}%")
+                            ->orWhere('ownership', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('technician', function ($sub) use ($search) {
+                        $sub->where('name', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('reporter', function ($sub) use ($search) {
+                        $sub->where('name', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -68,9 +71,28 @@ class RepairTicketController extends Controller
             $query->where('priority', $priorityFilter);
         }
 
-        $tickets = $query->orderBy('id', 'desc')->paginate($perPage)->withQueryString();
-        $molds = MasterDieset::orderBy('kode_mold', 'asc')->get(['id', 'kode_mold', 'name', 'ownership', 'cavity']);
-        $technicians = User::orderBy('name', 'asc')->get(['id', 'name', 'email']);
+        // Urutan pengerjaan disesuaikan dengan status aktif & tingkat urgensi perbaikan (Urgent -> High -> Medium -> Low)
+        $tickets = $query
+            ->orderByRaw("CASE WHEN status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END ASC")
+            ->orderByRaw("FIELD(priority, 'Urgent', 'High', 'Medium', 'Low')")
+            ->orderByRaw('CASE WHEN target_completion_at IS NULL THEN 1 ELSE 0 END ASC')
+            ->orderBy('target_completion_at', 'asc')
+            ->orderByDesc('id')
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $molds = MasterDieset::orderByRaw("FIELD(status, 'Active', 'NA')")
+            ->orderBy('kode_mold', 'asc')
+            ->get(['id', 'kode_mold', 'name', 'ownership', 'cavity']);
+
+        $technicians = $this->getAssignableTechnicians();
+        $damageTypes = MasterInspection::where('type', 'kerusakan')
+            ->where('status', 'active')
+            ->orderBy('name', 'asc')
+            ->pluck('name');
+
+        $user = Auth::user();
+        $canSupervise = $user && ($user->hasRole('Admin') || $user->hasRole('Supervisor'));
 
         return view('repair-tickets.index', compact(
             'tickets',
@@ -85,49 +107,88 @@ class RepairTicketController extends Controller
             'resolvedTickets',
             'urgentTickets',
             'molds',
-            'technicians'
+            'technicians',
+            'damageTypes',
+            'canSupervise'
         ));
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
-        $request->validate([
+        $validated = $request->validate([
             'dieset_id' => 'required|exists:master_diesets,id',
             'part_id' => 'nullable|exists:master_parts,id',
-            'issue_description' => 'required|string',
+            'damage_type' => 'required|string|max:150',
+            'damage_type_custom' => 'nullable|string|max:150',
+            'issue_description' => 'required|string|max:2000',
             'priority' => 'required|in:Low,Medium,High,Urgent',
+            'technician_user_id' => 'nullable|exists:users,id',
+            'target_completion_at' => 'nullable|date',
             'evidence_photo' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:3072',
         ]);
+
+        $damageType = $validated['damage_type'] === '__custom__'
+            ? trim((string) ($validated['damage_type_custom'] ?? ''))
+            : trim($validated['damage_type']);
+
+        if ($damageType === '') {
+            return back()->withInput()->withErrors(['damage_type_custom' => 'Jenis kerusakan wajib diisi.']);
+        }
 
         $photoPath = null;
         if ($request->hasFile('evidence_photo')) {
             $photoPath = $request->file('evidence_photo')->store('repair_tickets', 'public');
         }
 
-        // Generate Ticket Number: TKT-YYYYMMDD-XXXX
-        $dateCode = Carbon::now()->format('Ymd');
-        $randomSeq = str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
-        $ticketNumber = "TKT-{$dateCode}-{$randomSeq}";
+        $user = Auth::user();
+        $canSupervise = $user && ($user->hasRole('Admin') || $user->hasRole('Supervisor'));
+        $assignedTechId = $canSupervise && !empty($validated['technician_user_id'])
+            ? (int) $validated['technician_user_id']
+            : null;
+        $targetAt = !empty($validated['target_completion_at'])
+            ? Carbon::parse($validated['target_completion_at'])
+            : null;
 
-        $ticket = RepairTicket::create([
-            'ticket_number' => $ticketNumber,
-            'dieset_id' => $request->dieset_id,
-            'part_id' => $request->part_id,
-            'reporter_user_id' => Auth::id(),
-            'technician_user_id' => null,
-            'issue_description' => trim($request->issue_description),
-            'priority' => $request->priority,
-            'evidence_photo' => $photoPath,
-            'status' => 'Open',
-            'progress_percent' => 0,
-        ]);
+        $ticket = DB::transaction(function () use ($validated, $damageType, $photoPath, $assignedTechId, $targetAt) {
+            $dieset = MasterDieset::findOrFail($validated['dieset_id']);
 
-        RepairTicketLog::create([
-            'repair_ticket_id' => $ticket->id,
-            'user_id' => Auth::id(),
-            'action' => 'Tiket Dibuat',
-            'note' => "Pengajuan tiket perbaikan mold {$ticket->dieset->name} dengan prioritas {$ticket->priority}",
-        ]);
+            $ticket = RepairTicket::create([
+                'ticket_number' => RepairTicket::generateTicketNumber(),
+                'dieset_id' => $dieset->id,
+                'part_id' => $validated['part_id'] ?? null,
+                'damage_type' => $damageType,
+                'reporter_user_id' => Auth::id(),
+                'technician_user_id' => $assignedTechId,
+                'issue_description' => trim($validated['issue_description']),
+                'priority' => $validated['priority'],
+                'target_completion_at' => $targetAt,
+                'evidence_photo' => $photoPath,
+                'status' => $assignedTechId ? 'In Progress' : 'Open',
+                'progress_percent' => 0,
+            ]);
+
+            $noteParts = [
+                "Pengajuan tiket perbaikan mold {$dieset->name}",
+                "Jenis kerusakan: {$damageType}",
+                "Tingkat urgensi: {$ticket->priority}",
+            ];
+            if ($targetAt) {
+                $noteParts[] = 'Target selesai: ' . $targetAt->format('d M Y H:i') . ' WIB';
+            }
+            if ($assignedTechId) {
+                $techName = User::find($assignedTechId)?->name ?? 'Teknisi';
+                $noteParts[] = "Langsung ditugaskan ke: {$techName}";
+            }
+
+            RepairTicketLog::create([
+                'repair_ticket_id' => $ticket->id,
+                'user_id' => Auth::id(),
+                'action' => 'Tiket Dibuat',
+                'note' => implode(' | ', $noteParts),
+            ]);
+
+            return $ticket;
+        });
 
         return redirect()->route('repair-tickets.show', $ticket->id)
             ->with('success', "Tiket perbaikan {$ticket->ticket_number} berhasil diajukan!");
@@ -136,76 +197,119 @@ class RepairTicketController extends Controller
     public function show($id): View
     {
         $ticket = RepairTicket::with(['dieset', 'part', 'reporter', 'technician', 'logs.user'])->findOrFail($id);
-        $technicians = User::orderBy('name', 'asc')->get(['id', 'name']);
+        $technicians = $this->getAssignableTechnicians();
 
-        return view('repair-tickets.show', compact('ticket', 'technicians'));
+        $user = Auth::user();
+        $canSupervise = $user && ($user->hasRole('Admin') || $user->hasRole('Supervisor'));
+        $canUpdateProgress = $user && ($user->hasRole('Admin') || $user->hasRole('Supervisor') || $user->hasRole('Maintenance'));
+
+        return view('repair-tickets.show', compact('ticket', 'technicians', 'canSupervise', 'canUpdateProgress'));
     }
 
-    public function assignTechnician(Request $request, $id)
+    public function assignTechnician(Request $request, $id): RedirectResponse
     {
         $ticket = RepairTicket::findOrFail($id);
 
-        $request->validate([
+        $validated = $request->validate([
             'technician_user_id' => 'required|exists:users,id',
-            'note' => 'nullable|string',
+            'priority' => 'nullable|in:Low,Medium,High,Urgent',
+            'target_completion_at' => 'nullable|date',
+            'note' => 'nullable|string|max:1000',
         ]);
 
-        $technician = User::findOrFail($request->technician_user_id);
-        $ticket->technician_user_id = $technician->id;
-        if ($ticket->status === 'Open') {
-            $ticket->status = 'In Progress';
-        }
-        $ticket->save();
+        $technician = User::findOrFail($validated['technician_user_id']);
 
-        RepairTicketLog::create([
-            'repair_ticket_id' => $ticket->id,
-            'user_id' => Auth::id(),
-            'action' => 'Penugasan Teknisi',
-            'note' => "Tiket ditugaskan kepada teknisi {$technician->name}." . ($request->note ? " Catatan: {$request->note}" : ""),
-        ]);
+        DB::transaction(function () use ($ticket, $validated, $technician) {
+            $oldPriority = $ticket->priority;
+            $ticket->technician_user_id = $technician->id;
 
-        return back()->with('success', "Teknisi penanggung jawab {$technician->name} berhasil ditugaskan!");
+            if (!empty($validated['priority'])) {
+                $ticket->priority = $validated['priority'];
+            }
+            if (!empty($validated['target_completion_at'])) {
+                $ticket->target_completion_at = Carbon::parse($validated['target_completion_at']);
+            }
+            if ($ticket->status === 'Open') {
+                $ticket->status = 'In Progress';
+            }
+            $ticket->save();
+
+            $details = ["Tiket ditugaskan kepada {$technician->name}."];
+            if ($ticket->priority !== $oldPriority) {
+                $details[] = "Urgensi disesuaikan oleh supervisi: {$oldPriority} -> {$ticket->priority}.";
+            }
+            if ($ticket->target_completion_at) {
+                $details[] = 'Target selesai: ' . $ticket->target_completion_at->format('d M Y H:i') . ' WIB.';
+            }
+            if (!empty($validated['note'])) {
+                $details[] = 'Catatan supervisi: ' . trim($validated['note']);
+            }
+
+            RepairTicketLog::create([
+                'repair_ticket_id' => $ticket->id,
+                'user_id' => Auth::id(),
+                'action' => 'Penugasan & Pengaturan Supervisi',
+                'note' => implode(' ', $details),
+            ]);
+        });
+
+        return back()->with('success', "Penugasan teknisi {$technician->name}, urgensi ({$ticket->priority}), dan target waktu berhasil disimpan!");
     }
 
-    public function updateProgress(Request $request, $id)
+    public function updateProgress(Request $request, $id): RedirectResponse
     {
         $ticket = RepairTicket::findOrFail($id);
 
-        $request->validate([
+        $validated = $request->validate([
             'status' => 'required|in:Open,In Progress,Pending Part,Resolved,Closed',
             'progress_percent' => 'required|integer|min:0|max:100',
-            'technician_notes' => 'nullable|string',
+            'technician_notes' => 'nullable|string|max:2000',
         ]);
 
-        $oldStatus = $ticket->status;
-        $ticket->status = $request->status;
-        $ticket->progress_percent = $request->progress_percent;
-        $ticket->technician_notes = $request->technician_notes;
+        DB::transaction(function () use ($ticket, $validated) {
+            $oldStatus = $ticket->status;
+            $ticket->status = $validated['status'];
+            $ticket->progress_percent = (int) $validated['progress_percent'];
+            $ticket->technician_notes = $validated['technician_notes'] ?? null;
 
-        if ($request->status === 'Resolved' && !$ticket->resolved_at) {
-            $ticket->resolved_at = Carbon::now();
-        }
+            if (in_array($validated['status'], ['Resolved', 'Closed'], true) && !$ticket->resolved_at) {
+                $ticket->resolved_at = Carbon::now();
+            }
 
-        $ticket->save();
+            $ticket->save();
 
-        RepairTicketLog::create([
-            'repair_ticket_id' => $ticket->id,
-            'user_id' => Auth::id(),
-            'action' => 'Update Progress',
-            'note' => "Status diubah dari [{$oldStatus}] ke [{$ticket->status}], progress: {$ticket->progress_percent}%." . ($request->technician_notes ? " Catatan teknisi: {$request->technician_notes}" : ""),
-        ]);
+            RepairTicketLog::create([
+                'repair_ticket_id' => $ticket->id,
+                'user_id' => Auth::id(),
+                'action' => 'Update Progress',
+                'note' => "Status diubah dari [{$oldStatus}] ke [{$ticket->status}], progress: {$ticket->progress_percent}%." . ($ticket->technician_notes ? " Catatan teknisi: {$ticket->technician_notes}" : ''),
+            ]);
+        });
 
         return back()->with('success', 'Progress perbaikan tiket berhasil diperbarui!');
     }
 
-    public function destroy($id)
+    public function destroy($id): RedirectResponse
     {
         $ticket = RepairTicket::findOrFail($id);
-        if ($ticket->evidence_photo && Storage::disk('public')->exists($ticket->evidence_photo)) {
-            Storage::disk('public')->delete($ticket->evidence_photo);
-        }
         $ticket->delete();
 
         return redirect()->route('repair-tickets.index')->with('success', 'Tiket perbaikan berhasil dihapus.');
+    }
+
+    private function getAssignableTechnicians()
+    {
+        $techs = User::with('roles')
+            ->whereHas('roles', function ($q) {
+                $q->whereIn('name', ['Maintenance', 'Supervisor', 'Admin']);
+            })
+            ->orderBy('name', 'asc')
+            ->get(['id', 'name', 'email']);
+
+        if ($techs->isEmpty()) {
+            return User::with('roles')->orderBy('name', 'asc')->get(['id', 'name', 'email']);
+        }
+
+        return $techs;
     }
 }

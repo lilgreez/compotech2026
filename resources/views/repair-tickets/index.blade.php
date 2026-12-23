@@ -2,9 +2,11 @@
     <x-slot name="title">DAS - Tiket Perbaikan Mold</x-slot>
 
     <div x-data="{ 
-        showCreateModal: false,
+        showCreateModal: {{ $errors->any() ? 'true' : 'false' }},
         selectedMoldId: '',
+        damageType: @js(old('damage_type', '')),
         previewUrl: null,
+        submitting: false,
         handleFileChange(event) {
             const file = event.target.files[0];
             if (file) {
@@ -244,11 +246,12 @@
                             <tr>
                                 <th scope="col" class="px-4 py-3.5 font-semibold text-center border-r border-gray-200 w-12">No.</th>
                                 <th scope="col" class="px-4 py-3.5 font-semibold border-r border-gray-200">No. Tiket</th>
-                                <th scope="col" class="px-5 py-3.5 font-semibold border-r border-gray-200">Mold Bermasalah</th>
-                                <th scope="col" class="px-4 py-3.5 font-semibold text-center border-r border-gray-200">Prioritas</th>
-                                <th scope="col" class="px-4 py-3.5 font-semibold border-r border-gray-200">Pelapor / Tanggal</th>
-                                <th scope="col" class="px-4 py-3.5 font-semibold border-r border-gray-200">Teknisi PIC</th>
-                                <th scope="col" class="px-4 py-3.5 font-semibold border-r border-gray-200 w-40">Progress Penanganan</th>
+                                <th scope="col" class="px-5 py-3.5 font-semibold border-r border-gray-200">Mold &amp; Jenis Kerusakan</th>
+                                <th scope="col" class="px-4 py-3.5 font-semibold text-center border-r border-gray-200">Urgensi</th>
+                                <th scope="col" class="px-4 py-3.5 font-semibold border-r border-gray-200">Pemeriksa / Pengaju</th>
+                                <th scope="col" class="px-4 py-3.5 font-semibold border-r border-gray-200">Teknisi Ditugaskan</th>
+                                <th scope="col" class="px-4 py-3.5 font-semibold border-r border-gray-200">Target Selesai</th>
+                                <th scope="col" class="px-4 py-3.5 font-semibold border-r border-gray-200 w-40">Progress</th>
                                 <th scope="col" class="px-4 py-3.5 font-semibold text-center border-r border-gray-200">Status</th>
                                 <th scope="col" class="px-4 py-3.5 font-semibold text-center w-24">Aksi</th>
                             </tr>
@@ -294,14 +297,13 @@
                                             </span>
                                         </div>
                                         <div class="flex items-center space-x-2 mt-1">
-                                            @if($ticket->dieset && $ticket->dieset->ownership)
-                                                <span class="text-[10px] text-gray-500 uppercase font-semibold">
-                                                    {{ $ticket->dieset->ownership }}
+                                            @if($ticket->damage_type)
+                                                <span class="px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold shrink-0">
+                                                    {{ $ticket->damage_type }}
                                                 </span>
-                                                <span class="text-gray-300">•</span>
                                             @endif
                                             <span class="text-xs text-gray-600 truncate max-w-xs" title="{{ $ticket->issue_description }}">
-                                                {{ Str::limit($ticket->issue_description, 50) }}
+                                                {{ Str::limit($ticket->issue_description, 45) }}
                                             </span>
                                         </div>
                                     </td>
@@ -359,6 +361,25 @@
                                         @endif
                                     </td>
 
+                                    <!-- Target / Estimasi Waktu Pengerjaan -->
+                                    <td class="px-4 py-3 border-r border-gray-100 text-xs tabular-nums">
+                                        @if($ticket->target_completion_at)
+                                            @php
+                                                $isOverdue = !in_array($ticket->status, ['Resolved', 'Closed']) && $ticket->target_completion_at->isPast();
+                                            @endphp
+                                            <div class="font-semibold {{ $isOverdue ? 'text-red-600' : 'text-gray-800' }}">
+                                                {{ $ticket->target_completion_at->format('d M Y, H:i') }}
+                                            </div>
+                                            @if($isOverdue)
+                                                <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold">Lewat Target</span>
+                                            @else
+                                                <span class="text-[10px] text-gray-400">{{ $ticket->target_completion_at->diffForHumans() }}</span>
+                                            @endif
+                                        @else
+                                            <span class="text-gray-400 italic">Belum ditentukan</span>
+                                        @endif
+                                    </td>
+
                                     <!-- Progress Penanganan -->
                                     <td class="px-4 py-3 border-r border-gray-100">
                                         <div class="flex items-center space-x-2">
@@ -410,7 +431,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="9" class="px-6 py-12 text-center text-gray-500">
+                                    <td colspan="10" class="px-6 py-12 text-center text-gray-500">
                                         <div class="flex flex-col items-center justify-center max-w-sm mx-auto">
                                             <div class="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center text-gray-400 mb-3">
                                                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -468,22 +489,47 @@
                     </button>
                 </div>
 
-                <form action="{{ route('repair-tickets.store') }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-4">
+                <form action="{{ route('repair-tickets.store') }}" method="POST" enctype="multipart/form-data" @submit="submitting = true" class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
                     @csrf
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Pilih Mold Bermasalah <span class="text-red-500">*</span></label>
-                        <select name="dieset_id" required class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500 font-medium">
-                            <option value="">-- Pilih Mold yang Mengalami Kendala --</option>
-                            @foreach($molds as $mold)
-                                <option value="{{ $mold->id }}">
-                                    [{{ $mold->kode_mold ?: 'NO-CODE' }}] {{ $mold->name }} ({{ $mold->ownership ?: 'Internal' }})
-                                </option>
-                            @endforeach
-                        </select>
+
+                    <!-- Pemeriksa / Pengaju Tiket (Auto User Login) -->
+                    <div class="px-3.5 py-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                        <span class="text-gray-500 font-semibold">Pemeriksa / Pengaju Tiket:</span>
+                        <span class="font-bold text-gray-900">{{ auth()->user()->name }} ({{ auth()->user()->role_name }})</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Pilih Mold Bermasalah <span class="text-red-500">*</span></label>
+                            <select name="dieset_id" required class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500 font-medium">
+                                <option value="">-- Pilih Mold --</option>
+                                @foreach($molds as $mold)
+                                    <option value="{{ $mold->id }}" {{ old('dieset_id') == $mold->id ? 'selected' : '' }}>
+                                        [{{ $mold->kode_mold ?: 'NO-CODE' }}] {{ $mold->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Jenis Kerusakan <span class="text-red-500">*</span></label>
+                            <select name="damage_type" x-model="damageType" required class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500 font-medium">
+                                <option value="">-- Pilih Jenis Kerusakan --</option>
+                                @foreach($damageTypes as $dt)
+                                    <option value="{{ $dt }}">{{ $dt }}</option>
+                                @endforeach
+                                <option value="__custom__">Lainnya (Ketik Manual)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div x-show="damageType === '__custom__'" x-cloak style="display: none;">
+                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Ketik Jenis Kerusakan Lainnya <span class="text-red-500">*</span></label>
+                        <input type="text" name="damage_type_custom" value="{{ old('damage_type_custom') }}" :required="damageType === '__custom__'" placeholder="Contoh: Keretakan pada core insert..." class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Tingkat Prioritas Perbaikan <span class="text-red-500">*</span></label>
+                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Tingkat Urgensi Kerusakan <span class="text-red-500">*</span></label>
                         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                             <label class="cursor-pointer border border-gray-200 rounded-lg p-2.5 hover:bg-slate-50 flex flex-col items-center text-center transition">
                                 <input type="radio" name="priority" value="Low" class="text-blue-600 focus:ring-blue-500 mb-1">
@@ -508,13 +554,39 @@
                         </div>
                     </div>
 
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Deskripsi Gejala / Kerusakan Mold <span class="text-red-500">*</span></label>
-                        <textarea name="issue_description" required rows="3" placeholder="Jelaskan secara spesifik kerusakan, komponen yang patah/aus (misal: Pin Ejector bengkok, naple bocor, baut slider longgar), dan kondisi mesin..." class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500 placeholder:text-gray-400"></textarea>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Estimasi / Target Waktu Selesai</label>
+                            <input type="datetime-local" name="target_completion_at" value="{{ old('target_completion_at') }}" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 tabular-nums focus:ring-blue-500 focus:border-blue-500">
+                            <p class="text-[10px] text-gray-400 mt-1">Opsional saat pengajuan, dapat ditetapkan oleh Supervisi.</p>
+                        </div>
+
+                        @if($canSupervise)
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Tugaskan ke Teknisi (Supervisi)</label>
+                                <select name="technician_user_id" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500 font-medium">
+                                    <option value="">-- Tentukan Nanti (Antrian Open) --</option>
+                                    @foreach($technicians as $tech)
+                                        <option value="{{ $tech->id }}" {{ old('technician_user_id') == $tech->id ? 'selected' : '' }}>
+                                            {{ $tech->name }} ({{ $tech->role_name }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @else
+                            <div class="p-3 rounded-lg bg-blue-50/70 border border-blue-100 text-[11px] text-blue-800 flex items-center">
+                                Penugasan teknisi &amp; urutan prioritas akhir akan diatur oleh Supervisi setelah tiket masuk antrian.
+                            </div>
+                        @endif
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Upload Foto Bukti Kerusakan (Opsional)</label>
+                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Deskripsi Gejala / Detail Kerusakan <span class="text-red-500">*</span></label>
+                        <textarea name="issue_description" required rows="3" placeholder="Jelaskan secara spesifik kerusakan, komponen yang patah/aus, posisi cavity, dan kondisi mesin..." class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500 placeholder:text-gray-400">{{ old('issue_description') }}</textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Upload Foto Bukti Kerusakan</label>
                         <input type="file" name="evidence_photo" accept="image/*" @change="handleFileChange" class="w-full text-xs text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
                         <p class="text-[10px] text-gray-400 mt-1">Format: JPG, PNG, WEBP. Maksimal ukuran 3MB.</p>
                         
@@ -527,12 +599,12 @@
                     </div>
 
                     <div class="flex justify-end space-x-2.5 pt-4 border-t border-gray-100">
-                        <button type="button" @click="showCreateModal = false" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition">
+                        <button type="button" @click="showCreateModal = false" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition cursor-pointer">
                             Batal
                         </button>
-                        <button type="submit" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition shadow-sm inline-flex items-center gap-1.5">
+                        <button type="submit" :disabled="submitting" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                            Kirim Tiket Perbaikan
+                            <span x-text="submitting ? 'Mengirim...' : 'Kirim Tiket Perbaikan'"></span>
                         </button>
                     </div>
                 </form>

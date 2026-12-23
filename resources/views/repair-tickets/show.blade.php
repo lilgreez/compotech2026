@@ -75,15 +75,17 @@
             </div>
             
             <div class="flex items-center gap-2.5 w-full md:w-auto">
-                <button type="button" @click="showAssignModal = true" class="w-full sm:w-auto px-3.5 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition shadow-sm inline-flex items-center justify-center gap-1.5">
-                    <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
-                    <span>{{ $ticket->technician_user_id ? 'Ganti Teknisi PIC' : 'Tugaskan Teknisi' }}</span>
-                </button>
+                @if($canUpdateProgress)
+                    <button type="button" @click="showAssignModal = true" class="w-full sm:w-auto px-3.5 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition shadow-sm inline-flex items-center justify-center gap-1.5 cursor-pointer">
+                        <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+                        <span>{{ $ticket->technician_user_id ? 'Atur Penugasan & Urgensi' : 'Tugaskan Teknisi & Target' }}</span>
+                    </button>
 
-                <button type="button" @click="showProgressModal = true" class="w-full sm:w-auto px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition shadow-sm inline-flex items-center justify-center gap-1.5">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                    <span>Update Progress</span>
-                </button>
+                    <button type="button" @click="showProgressModal = true" class="w-full sm:w-auto px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition shadow-sm inline-flex items-center justify-center gap-1.5 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                        <span>Update Progress</span>
+                    </button>
+                @endif
             </div>
         </div>
 
@@ -115,7 +117,16 @@
                             </span>
                         </div>
 
-                        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-4.5 text-slate-800 text-xs sm:text-sm leading-relaxed whitespace-pre-line font-medium">
+                        @if($ticket->damage_type)
+                            <div class="mb-3 flex items-center gap-2 text-xs">
+                                <span class="text-gray-500 font-semibold">Jenis Kerusakan:</span>
+                                <span class="px-2.5 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 font-bold">
+                                    {{ $ticket->damage_type }}
+                                </span>
+                            </div>
+                        @endif
+
+                        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-4 text-slate-800 text-xs sm:text-sm leading-relaxed whitespace-pre-line font-medium">
                             {{ $ticket->issue_description }}
                         </div>
 
@@ -123,7 +134,7 @@
                             <div class="mt-4 pt-3.5 border-t border-gray-100 flex items-center gap-2 text-xs">
                                 <span class="text-gray-400 font-medium">Komponen Terdampak:</span>
                                 <span class="px-2 py-0.5 bg-blue-50 text-blue-700 rounded font-semibold border border-blue-100">
-                                    [{{ $ticket->part->part_code }}] {{ $ticket->part->part_name }}
+                                    [{{ $ticket->part->part_code }}] {{ $ticket->part->name }}
                                 </span>
                             </div>
                         @endif
@@ -226,7 +237,12 @@
 
                         <div>
                             <span class="text-gray-400 uppercase text-[10px] font-semibold tracking-wider block">Ownership / Pemilik:</span>
-                            <span class="font-semibold text-gray-800 text-xs mt-0.5 block">{{ $ticket->dieset && $ticket->dieset->ownership ? $ticket->dieset->ownership : 'Internal Compotec' }}</span>
+                            <span class="font-semibold text-gray-800 text-xs mt-0.5 block">{{ $ticket->dieset && $ticket->dieset->ownership ? $ticket->dieset->ownership : 'Internal PT. Ina Forma Ultima' }}</span>
+                        </div>
+
+                        <div>
+                            <span class="text-gray-400 uppercase text-[10px] font-semibold tracking-wider block">Jenis Kerusakan:</span>
+                            <span class="font-bold text-red-700 text-xs mt-0.5 block">{{ $ticket->damage_type ?: 'Belum diklasifikasikan' }}</span>
                         </div>
 
                         <div>
@@ -259,6 +275,23 @@
                         <div>
                             <span class="text-gray-400 uppercase text-[10px] font-semibold tracking-wider block">Waktu Pengajuan:</span>
                             <span class="font-medium text-gray-700 font-mono tabular-nums mt-0.5 block">{{ $ticket->created_at->format('d M Y, H:i') }} WIB</span>
+                        </div>
+
+                        <div>
+                            <span class="text-gray-400 uppercase text-[10px] font-semibold tracking-wider block">Estimasi / Target Selesai:</span>
+                            @if($ticket->target_completion_at)
+                                @php
+                                    $isOverdue = !in_array($ticket->status, ['Resolved', 'Closed']) && $ticket->target_completion_at->isPast();
+                                @endphp
+                                <span class="font-bold {{ $isOverdue ? 'text-red-600' : 'text-blue-700' }} font-mono tabular-nums mt-0.5 block">
+                                    {{ $ticket->target_completion_at->format('d M Y, H:i') }} WIB
+                                </span>
+                                @if($isOverdue)
+                                    <span class="inline-block mt-1 px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold">Lewat Target Pengerjaan</span>
+                                @endif
+                            @else
+                                <span class="text-gray-400 italic mt-0.5 block">Belum ditetapkan oleh supervisi</span>
+                            @endif
                         </div>
 
                         @if($ticket->resolved_at)
@@ -324,7 +357,7 @@
                         <div class="p-1.5 bg-blue-100 text-blue-700 rounded-lg">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
                         </div>
-                        <h3 class="text-gray-900 font-bold text-sm">Penugasan Teknisi Maintenance</h3>
+                        <h3 class="text-gray-900 font-bold text-sm">Penugasan Teknisi, Urgensi &amp; Target (Supervisi)</h3>
                     </div>
                     <button @click="showAssignModal = false" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
@@ -334,29 +367,45 @@
                 <form action="{{ route('repair-tickets.assign', $ticket->id) }}" method="POST" class="p-6 space-y-4">
                     @csrf
                     <div>
-                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Pilih Teknisi Penanggung Jawab <span class="text-red-500">*</span></label>
+                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Teknisi Penanggung Jawab <span class="text-red-500">*</span></label>
                         <select name="technician_user_id" required class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500 font-medium">
                             <option value="">-- Pilih Teknisi Maintenance --</option>
                             @foreach($technicians as $tech)
                                 <option value="{{ $tech->id }}" {{ $ticket->technician_user_id == $tech->id ? 'selected' : '' }}>
-                                    {{ $tech->name }} ({{ $tech->email }})
+                                    {{ $tech->name }} ({{ $tech->role_name }})
                                 </option>
                             @endforeach
                         </select>
                     </div>
 
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Tingkat Urgensi</label>
+                            <select name="priority" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500 font-semibold">
+                                @foreach(['Urgent', 'High', 'Medium', 'Low'] as $prio)
+                                    <option value="{{ $prio }}" {{ $ticket->priority === $prio ? 'selected' : '' }}>{{ $prio }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Estimasi / Target Selesai</label>
+                            <input type="datetime-local" name="target_completion_at" value="{{ $ticket->target_completion_at ? $ticket->target_completion_at->format('Y-m-d\TH:i') : '' }}" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 tabular-nums focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                    </div>
+
                     <div>
-                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Instruksi Khusus / Catatan (Opsional)</label>
-                        <textarea name="note" rows="2" placeholder="Catatan instruksi khusus untuk teknisi (misal: koordinasi dengan operator shift 1)..." class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500 placeholder:text-gray-400"></textarea>
+                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Instruksi Supervisi / Catatan (Opsional)</label>
+                        <textarea name="note" rows="2" placeholder="Catatan urutan pengerjaan atau koordinasi dengan shift produksi..." class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500 placeholder:text-gray-400"></textarea>
                     </div>
 
                     <div class="flex justify-end space-x-2.5 pt-3 border-t border-gray-100">
-                        <button type="button" @click="showAssignModal = false" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition">
+                        <button type="button" @click="showAssignModal = false" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition cursor-pointer">
                             Batal
                         </button>
-                        <button type="submit" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition shadow-sm inline-flex items-center gap-1.5">
+                        <button type="submit" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition shadow-sm inline-flex items-center gap-1.5 cursor-pointer">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                            Tugaskan Teknisi
+                            Simpan Penugasan
                         </button>
                     </div>
                 </form>

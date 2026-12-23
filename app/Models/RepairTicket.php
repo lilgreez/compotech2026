@@ -14,10 +14,12 @@ class RepairTicket extends Model
         'ticket_number',
         'dieset_id',
         'part_id',
+        'damage_type',
         'reporter_user_id',
         'technician_user_id',
         'issue_description',
         'priority',
+        'target_completion_at',
         'evidence_photo',
         'status',
         'progress_percent',
@@ -27,6 +29,7 @@ class RepairTicket extends Model
 
     protected $casts = [
         'progress_percent' => 'integer',
+        'target_completion_at' => 'datetime',
         'resolved_at' => 'datetime',
     ];
 
@@ -53,5 +56,24 @@ class RepairTicket extends Model
     public function logs()
     {
         return $this->hasMany(RepairTicketLog::class)->orderBy('created_at', 'desc');
+    }
+
+    public static function generateTicketNumber(): string
+    {
+        $prefix = 'TKT-' . now()->format('Ymd') . '-';
+        $latest = static::withTrashed()
+            ->where('ticket_number', 'like', $prefix . '%')
+            ->orderByDesc('id')
+            ->value('ticket_number');
+
+        $nextSeq = $latest ? ((int) substr($latest, strlen($prefix)) + 1) : 1;
+
+        do {
+            $candidate = $prefix . str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
+            $exists = static::withTrashed()->where('ticket_number', $candidate)->exists();
+            $nextSeq++;
+        } while ($exists);
+
+        return $candidate;
     }
 }

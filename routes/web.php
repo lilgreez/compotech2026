@@ -57,6 +57,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('monitoring', [InspectionController::class, 'monitoring'])->name('monitoring');
         Route::get('monitoring/{id}', [InspectionController::class, 'showMonitoring'])->name('monitoring.show');
         Route::get('export', [InspectionController::class, 'export'])->name('export');
+        Route::get('inspections/mold-parts/{dieset}', [InspectionController::class, 'moldParts'])->name('inspections.mold-parts');
         Route::resource('inspections', InspectionController::class);
     });
 
