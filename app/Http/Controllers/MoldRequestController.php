@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MasterDieset;
 use App\Models\MoldRequest;
 use App\Models\MoldRequestStage;
 use App\Models\MoldRequestMaterial;
@@ -66,6 +67,33 @@ class MoldRequestController extends Controller
             'avgProgress',
             'canCreateSpk',
             'canUpdateProgress'
+        ));
+    }
+
+    public function create(): View
+    {
+        $yearMonth = Carbon::now('Asia/Jakarta')->format('Ym');
+        do {
+            $randSeq = str_pad((string) mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
+            $suggestedSpkNumber = "SPK-{$yearMonth}-{$randSeq}";
+        } while (MoldRequest::withTrashed()->where('spk_number', $suggestedSpkNumber)->exists());
+
+        $ownershipList = MasterDieset::whereNotNull('ownership')
+            ->where('ownership', '!=', '')
+            ->distinct()
+            ->orderBy('ownership')
+            ->pluck('ownership');
+
+        $vendorList = MoldRequest::whereNotNull('vendor_name')
+            ->where('vendor_name', '!=', '')
+            ->distinct()
+            ->orderBy('vendor_name')
+            ->pluck('vendor_name');
+
+        return view('mold-requests.create', compact(
+            'suggestedSpkNumber',
+            'ownershipList',
+            'vendorList'
         ));
     }
 

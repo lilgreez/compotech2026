@@ -2,9 +2,7 @@
     <x-slot name="title">DAS - SPK Mold Baru</x-slot>
 
     <div x-data="{
-        showCreateModal: false,
         showProgressModal: false,
-        spkNumber: 'SPK-{{ date('Ym') }}-{{ str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT) }}',
         progressForm: {
             id: '',
             spk_number: '',
@@ -36,7 +34,7 @@
                 this.progressForm.status = 'In Progress';
             }
         }
-    }" @keydown.escape.window="showCreateModal = false; showProgressModal = false">
+    }" @keydown.escape.window="showProgressModal = false">
         <!-- Page Header -->
         <div class="px-6 py-5 bg-white border-b border-gray-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div class="flex items-center space-x-3.5">
@@ -57,13 +55,13 @@
             </div>
 
             @if($canCreateSpk)
-                <div class="flex items-center gap-2.5 w-full md:w-auto">
-                    <button type="button" @click="showCreateModal = true" class="w-full sm:w-auto px-4 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold flex items-center justify-center hover:bg-blue-700 focus:ring-4 focus:ring-blue-100 transition cursor-pointer">
-                        <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div class="flex items-center gap-2.5 w-full md:w-auto shrink-0">
+                    <a href="{{ route('mold-requests.create') }}" class="w-full sm:w-auto px-4 py-2.5 bg-blue-600 text-white rounded-lg text-xs font-semibold inline-flex items-center justify-center hover:bg-blue-700 focus:ring-4 focus:ring-blue-100 transition whitespace-nowrap shrink-0">
+                        <svg class="w-4 h-4 mr-1.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
                         </svg>
-                        Terbitkan SPK Baru
-                    </button>
+                        <span>Terbitkan SPK Baru</span>
+                    </a>
                 </div>
             @endif
         </div>
@@ -378,10 +376,10 @@
                                                 Terbitkan SPK untuk mencatat pembuatan mold baru di vendor eksternal dan memperbarui progress dari pihak Moldshop / IFU secara berkala.
                                             </p>
                                             @if($canCreateSpk)
-                                                <button type="button" @click="showCreateModal = true" class="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer">
+                                                <a href="{{ route('mold-requests.create') }}" class="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition inline-flex items-center gap-1.5">
                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                                                     Terbitkan SPK Baru
-                                                </button>
+                                                </a>
                                             @endif
                                         </div>
                                     </td>
@@ -402,89 +400,6 @@
                 </div>
             </div>
         </div>
-
-        @if($canCreateSpk)
-            <!-- MODAL: TERBITKAN SPK BARU -->
-            <div x-show="showCreateModal"
-                 class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-4"
-                 style="display: none;"
-                 x-cloak>
-                <div class="bg-white rounded-xl shadow-lg w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] border border-gray-200"
-                     @click.away="showCreateModal = false">
-
-                    <div class="flex justify-between items-center px-6 py-4 border-b border-gray-200 bg-gray-50">
-                        <div>
-                            <h3 class="text-gray-900 font-bold text-base">Penerbitan SPK Pembuatan Mold Baru</h3>
-                            <p class="text-xs text-gray-500 mt-0.5">Pembuatan dilakukan di vendor eksternal, monitoring progress diperbarui oleh tim IFU / Moldshop</p>
-                        </div>
-                        <button type="button" @click="showCreateModal = false" aria-label="Tutup modal" class="text-gray-400 hover:text-gray-600 p-1.5 rounded-lg hover:bg-gray-100 transition cursor-pointer">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                        </button>
-                    </div>
-
-                    <form action="{{ route('mold-requests.store') }}" method="POST" class="flex-1 overflow-y-auto p-6 space-y-4">
-                        @csrf
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Nomor SPK <span class="text-red-500">*</span></label>
-                                <input type="text" name="spk_number" required x-model="spkNumber" placeholder="Contoh: SPK-2026-0001" class="w-full font-mono font-bold border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Nama Mold / Part Mold <span class="text-red-500">*</span></label>
-                                <input type="text" name="mold_name" required placeholder="Contoh: MOLD CRANKCASE LH K56" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
-                            </div>
-
-                            <div>
-                                <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Ownership (Pemilik Mold) <span class="text-red-500">*</span></label>
-                                <input type="text" name="customer" required placeholder="Contoh: PT. Ina Forma Ultima / Customer" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Vendor / Maker Mold Eksternal</label>
-                                <input type="text" name="vendor_name" placeholder="Nama vendor/workshop pembuat mold..." class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
-                            </div>
-
-                            <div class="sm:col-span-2">
-                                <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">PIC Monitoring IFU / Moldshop</label>
-                                <input type="text" name="pic_name" placeholder="Nama PIC IFU yang memantau progress vendor..." class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
-                            </div>
-
-                            <div>
-                                <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Tanggal Mulai <span class="text-red-500">*</span></label>
-                                <input type="date" name="start_date" required value="{{ date('Y-m-d') }}" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500 font-mono">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Target Selesai (Delivery) <span class="text-red-500">*</span></label>
-                                <input type="date" name="target_date" required value="{{ date('Y-m-d', strtotime('+30 days')) }}" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500 font-mono">
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Catatan Spesifikasi Tambahan</label>
-                            <textarea name="notes" rows="2" placeholder="Catatan material baja (SKD61), jumlah cavity, atau standar toleransi khusus..." class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500"></textarea>
-                        </div>
-
-                        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 text-xs text-blue-900 leading-relaxed">
-                            <span class="font-bold block mb-1">5 Tahapan Monitoring Fabrikasi (Otomatis Terbentuk):</span>
-                            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-1.5 text-center font-semibold text-[11px]">
-                                <div class="bg-white p-1.5 rounded border border-blue-200">1. Desain (20%)</div>
-                                <div class="bg-white p-1.5 rounded border border-blue-200">2. Machining (30%)</div>
-                                <div class="bg-white p-1.5 rounded border border-blue-200">3. Assembly (20%)</div>
-                                <div class="bg-white p-1.5 rounded border border-blue-200">4. Trial (15%)</div>
-                                <div class="bg-white p-1.5 rounded border border-blue-200">5. Finishing (15%)</div>
-                            </div>
-                        </div>
-
-                        <div class="flex justify-end space-x-2.5 pt-3 border-t border-gray-100">
-                            <button type="button" @click="showCreateModal = false" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition cursor-pointer">Batal</button>
-                            <button type="submit" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold flex items-center hover:bg-blue-700 transition gap-1.5 cursor-pointer">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                                Terbitkan Dokumen SPK
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        @endif
 
         @if($canUpdateProgress)
             <!-- MODAL: UPDATE PROGRESS MOLDSHOP / IFU -->

@@ -82,14 +82,15 @@ Route::middleware(['auth'])->group(function () {
     // MODUL 9: PERMINTAAN MOLD BARU (SPK & PROGRESS TRACKING)
     // Akses: ADM, SPV, MNT, PPC
     // =========================================================
+    Route::middleware([RoleMiddleware::class . ':Admin,Supervisor'])->group(function () {
+        Route::get('mold-requests/create', [MoldRequestController::class, 'create'])->name('mold-requests.create');
+        Route::post('mold-requests', [MoldRequestController::class, 'store'])->name('mold-requests.store');
+        Route::delete('mold-requests/{id}', [MoldRequestController::class, 'destroy'])->name('mold-requests.destroy');
+    });
+
     Route::middleware([RoleMiddleware::class . ':Admin,Supervisor,Maintenance,PPIC'])->group(function () {
         Route::get('mold-requests', [MoldRequestController::class, 'index'])->name('mold-requests.index');
         Route::get('mold-requests/{id}', [MoldRequestController::class, 'show'])->name('mold-requests.show');
-    });
-
-    Route::middleware([RoleMiddleware::class . ':Admin,Supervisor'])->group(function () {
-        Route::post('mold-requests', [MoldRequestController::class, 'store'])->name('mold-requests.store');
-        Route::delete('mold-requests/{id}', [MoldRequestController::class, 'destroy'])->name('mold-requests.destroy');
     });
 
     Route::middleware([RoleMiddleware::class . ':Admin,Supervisor,Maintenance'])->group(function () {
