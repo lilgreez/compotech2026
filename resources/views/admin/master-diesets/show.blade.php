@@ -5,6 +5,8 @@
     <div x-data="{
         showEditPartModal: false,
         showDeletePartModal: false,
+        showImportPartsModal: false,
+        isUploading: false,
         partSearch: '',
         editPart: { id: '', category: '', code: '', name: '', desc: '', stock: 0, qty_installed: 1, cavity: '1', shoot: 0, max_shoot: 3000000 },
         deletePart: { id: '', code: '', name: '' },
@@ -21,7 +23,7 @@
             if (!q) return true;
             return text.toLowerCase().includes(q);
         }
-    }" @keydown.escape.window="showEditPartModal = false; showDeletePartModal = false">
+    }" @keydown.escape.window="showEditPartModal = false; showDeletePartModal = false; if(!isUploading) showImportPartsModal = false">
 
         <!-- Mission Control Header -->
         <div class="px-6 py-5 bg-white border-b border-slate-200">
@@ -51,7 +53,11 @@
                 </div>
                 
                 <div class="flex items-center gap-2.5 w-full md:w-auto shrink-0">
-                    <a href="{{ route('master-diesets.parts.create', $dieset->id) }}" class="w-full md:w-auto h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors focus:ring-4 focus:ring-blue-100 whitespace-nowrap">
+                    <button type="button" @click.stop="isUploading = false; showImportPartsModal = true" class="h-9 px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-2 hover:border-slate-400 focus:ring-4 focus:ring-slate-100 transition-all cursor-pointer whitespace-nowrap shrink-0">
+                        <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                        <span>Upload Excel / CSV</span>
+                    </button>
+                    <a href="{{ route('master-diesets.parts.create', $dieset->id) }}" class="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors focus:ring-4 focus:ring-blue-100 whitespace-nowrap shrink-0">
                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                         <span>Tambah Kategori Part</span>
                     </a>
@@ -65,6 +71,22 @@
                 <div class="bg-emerald-50 text-emerald-800 p-4 rounded-xl text-xs font-semibold border border-emerald-200 flex items-center shadow-2xs">
                     <svg class="w-5 h-5 mr-3 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                     <span>{{ session('success') }}</span>
+                </div>
+            @endif
+            @if (session('error'))
+                <div class="bg-rose-50 text-rose-800 p-4 rounded-xl text-xs font-semibold border border-rose-200 flex items-center shadow-2xs">
+                    <svg class="w-5 h-5 mr-3 text-rose-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <span>{{ session('error') }}</span>
+                </div>
+            @endif
+            @if ($errors->any())
+                <div class="bg-rose-50 text-rose-800 p-4 rounded-xl text-xs border border-rose-200 shadow-2xs">
+                    <div class="font-bold mb-1">Terdapat kesalahan input / upload:</div>
+                    <ul class="list-disc pl-5 space-y-0.5">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
                 </div>
             @endif
 
@@ -241,10 +263,16 @@
 
             <!-- Bagian Komponen & Parts Mold -->
             <div class="mb-6 bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
-                <div class="bg-gray-50/50 border-b border-gray-200 px-6 py-4 flex justify-between items-center">
+                <div class="bg-gray-50/50 border-b border-gray-200 px-6 py-4 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
                     <div>
                         <h3 class="text-base font-bold text-gray-900">Daftar Komponen & Item Parts</h3>
-                        <p class="text-xs text-gray-500 mt-0.5">Konfigurasi part komponen, cavity per part, stok part, dan batas shoot maintenance</p>
+                        <p class="text-xs text-gray-500 mt-0.5">Konfigurasi part komponen, cavity per part, stok part, jumlah terpasang, dan batas shoot maintenance</p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" @click.stop="isUploading = false; showImportPartsModal = true" class="h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap">
+                            <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                            <span>Upload Excel / CSV</span>
+                        </button>
                     </div>
                 </div>
                 
@@ -275,8 +303,8 @@
                                 <th scope="col" class="px-5 py-3.5 font-bold text-center border-r border-slate-200">Part Stock</th>
                                 <th scope="col" class="px-5 py-3.5 font-bold text-center border-r border-slate-200">Jumlah Part Terpasang</th>
                                 <th scope="col" class="px-5 py-3.5 font-bold text-center border-r border-slate-200">Cavity</th>
-                                <th scope="col" class="px-5 py-3.5 font-bold text-right border-r border-slate-200">Achieve Shoot</th>
-                                <th scope="col" class="px-5 py-3.5 font-bold text-right border-r border-slate-200">Max Shoot</th>
+                                <th scope="col" class="px-5 py-3.5 font-bold text-right border-r border-slate-200 min-w-[120px]">Achieve Shoot</th>
+                                <th scope="col" class="px-5 py-3.5 font-bold text-right border-r border-slate-200 min-w-[110px]">Max Shoot</th>
                                 <th scope="col" class="px-5 py-3.5 font-bold text-center min-w-[140px] sticky right-0 z-10 bg-slate-50 border-l border-slate-200">Action</th>
                             </tr>
                         </thead>
@@ -384,9 +412,15 @@
                                             </div>
                                             <p class="text-slate-800 font-bold text-sm">Belum ada Komponen Part di Mold ini.</p>
                                             <p class="text-slate-500 text-xs mt-1 mb-3">Silakan tambahkan part yang terpasang dari katalog Master Parts.</p>
-                                            <a href="{{ route('master-diesets.parts.create', $dieset->id) }}" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition">
-                                                + Tambah Kategori Part
-                                            </a>
+                                            <div class="flex flex-wrap items-center justify-center gap-2">
+                                                <button type="button" @click.stop="isUploading = false; showImportPartsModal = true" class="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer">
+                                                    <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                                                    <span>Upload Excel / CSV</span>
+                                                </button>
+                                                <a href="{{ route('master-diesets.parts.create', $dieset->id) }}" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition">
+                                                    + Tambah Kategori Part
+                                                </a>
+                                            </div>
                                         </div>
                                     </td>
                                 </tr>
@@ -512,5 +546,61 @@
             </div>
         </div>
         
+        <!-- MODAL UPLOAD EXCEL / CSV KOMPONEN PART MOLD -->
+        <div x-show="showImportPartsModal"
+             @click.self="if(!isUploading) showImportPartsModal = false"
+             class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-4"
+             style="display: none;"
+             x-cloak>
+            <div class="bg-white rounded-xl shadow-lg w-full max-w-lg overflow-hidden border border-gray-200">
+                <div class="flex justify-between items-center px-6 py-4 border-b border-gray-200 bg-slate-50">
+                    <div>
+                        <h3 class="text-gray-900 font-bold text-base">Upload Komponen Part Mold (Excel / CSV)</h3>
+                        <p class="text-xs text-gray-500 mt-0.5">Impor massal komponen untuk mold <strong class="text-gray-800">{{ $dieset->name }}</strong></p>
+                    </div>
+                    <button type="button" @click="if(!isUploading) showImportPartsModal = false" aria-label="Tutup modal" class="text-gray-400 hover:text-gray-600 p-1.5 rounded-lg hover:bg-gray-100 transition cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                <form action="{{ route('master-diesets.parts.import', $dieset->id) }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-4" @submit="isUploading = true">
+                    @csrf
+
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-3.5 text-xs text-blue-900 space-y-2">
+                        <div class="font-bold">Format Kolom &amp; Template 10 Contoh Part:</div>
+                        <p class="leading-relaxed">
+                            Kolom: <strong>Category</strong>, <strong>Part Code</strong> (wajib terdaftar di <em>Master Parts</em>), <em>Part Name</em>, <em>Desc</em>, <strong>Jumlah Part Terpasang</strong>, <em>Cavity</em>, <em>Achieve Shoot</em>, dan <em>Max Shoot</em>. Template di bawah sudah diisi <strong>10 part asli dari Master Parts</strong> siap uji/sesuaikan.
+                        </p>
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <a href="{{ route('master-diesets.parts.template', ['id' => $dieset->id, 'format' => 'xlsx']) }}" class="px-2.5 py-1.5 bg-white hover:bg-blue-100 text-blue-700 border border-blue-300 rounded-md font-semibold inline-flex items-center gap-1 transition">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                Template Excel (.xlsx) - 10 Parts
+                            </a>
+                            <a href="{{ route('master-diesets.parts.template', ['id' => $dieset->id, 'format' => 'csv']) }}" class="px-2.5 py-1.5 bg-white hover:bg-blue-100 text-blue-700 border border-blue-300 rounded-md font-semibold inline-flex items-center gap-1 transition">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                Template CSV (.csv) - 10 Parts
+                            </a>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="mold_parts_excel_file" class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">Pilih Berkas (.xlsx, .xls, .csv) <span class="text-red-500">*</span></label>
+                        <div class="border-2 border-dashed border-gray-300 rounded-xl p-5 text-center hover:border-blue-400 transition bg-gray-50">
+                            <input type="file" name="excel_file" id="mold_parts_excel_file" required accept=".xlsx,.xls,.csv" class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                            <p class="text-[11px] text-gray-400 mt-2">Maksimal ukuran file: 20 MB. Baris dengan Category + Part Code + Cavity sama otomatis diperbarui.</p>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end space-x-2.5 pt-3 border-t border-gray-100">
+                        <button type="button" @click="showImportPartsModal = false" :disabled="isUploading" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">Batal</button>
+                        <button type="submit" :disabled="isUploading" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 hover:bg-blue-700 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
+                            <svg x-show="!isUploading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                            <span x-text="isUploading ? 'Memproses Upload...' : 'Mulai Import'"></span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
     </div>
 </x-app-layout>

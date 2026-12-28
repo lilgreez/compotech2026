@@ -507,6 +507,250 @@ class MasterDiesetController extends Controller
         return back()->with('success', 'Data Part berhasil dihapus!');
     }
 
+    public function downloadPartsTemplate($id, string $format = 'xlsx')
+    {
+        $dieset = MasterDieset::findOrFail($id);
+
+        $headers = [
+            'Category',
+            'Part Code',
+            'Part Name',
+            'Desc',
+            'Jumlah Part Terpasang',
+            'Cavity',
+            'Achieve Shoot',
+            'Max Shoot',
+        ];
+
+        // Ambil 10 contoh part asli dari katalog Master Parts (lintas kategori)
+        $groups = [
+            ['prefix' => 'AM01.', 'category' => 'Cooling System', 'qtys' => [4, 2], 'cavities' => ['1', '1']],
+            ['prefix' => 'AM02.', 'category' => 'Cooling System', 'qtys' => [4, 2], 'cavities' => ['1', '2']],
+            ['prefix' => 'AM09.', 'category' => 'Ejection System', 'qtys' => [8, 4], 'cavities' => ['1', '2']],
+            ['prefix' => 'AM11.', 'category' => 'Ejection System', 'qtys' => [4, 2], 'cavities' => ['1', '1']],
+            ['prefix' => 'SP01.', 'category' => 'Mechanical & Fasteners', 'qtys' => [8, 4], 'cavities' => ['1', '1']],
+        ];
+
+        $samples = [];
+        $usedIds = [];
+
+        foreach ($groups as $grp) {
+            $found = MasterPart::whereNull('dieset_id')
+                ->where('part_code', 'like', $grp['prefix'] . '%')
+                ->orderBy('part_code')
+                ->limit(2)
+                ->get(['id', 'part_code', 'name', 'description', 'max_shoot']);
+
+            foreach ($found->values() as $idx => $part) {
+                $usedIds[] = $part->id;
+                $samples[] = [
+                    $grp['category'],
+                    $part->part_code,
+                    $part->name,
+                    $part->description ?: $part->name,
+                    (string) ($grp['qtys'][$idx] ?? 2),
+                    (string) ($grp['cavities'][$idx] ?? '1'),
+                    '0',
+                    (string) ($part->max_shoot ?: 3000000),
+                ];
+            }
+        }
+
+        // Pastikan total tepat 10 baris contoh part dari Master Parts
+        if (count($samples) < 10) {
+            $needed = 10 - count($samples);
+            $extras = MasterPart::whereNull('dieset_id')
+                ->when(!empty($usedIds), fn ($q) => $q->whereNotIn('id', $usedIds))
+                ->orderBy('part_code')
+                ->limit($needed)
+                ->get(['id', 'part_code', 'name', 'description', 'max_shoot']);
+
+            foreach ($extras as $part) {
+                $samples[] = [
+                    'Komponen Umum',
+                    $part->part_code,
+                    $part->name,
+                    $part->description ?: $part->name,
+                    '2',
+                    '1',
+                    '0',
+                    (string) ($part->max_shoot ?: 3000000),
+                ];
+            }
+        }
+
+        $safeSlug = preg_replace('/[^A-Za-z0-9_-]+/', '_', (string) ($dieset->kode_mold ?: 'Mold_' . $dieset->id));
+        $baseName = 'Template_Komponen_10_Parts_' . trim($safeSlug, '_');
+
+        return SpreadsheetReader::downloadTemplate($baseName, $headers, $samples, $format);
+    }
+
+    public function importParts(Request $request, $id): RedirectResponse
+    {
+        $dieset = MasterDieset::findOrFail($id);
+
+        $request->validate([
+            'excel_file' => 'required|file|mimes:xlsx,xls,csv,txt|max:20480',
+        ]);
+
+        try {
+            $rows = SpreadsheetReader::readRows($request->file('excel_file'));
+            if (empty($rows)) {
+                return back()->withErrors(['excel_file' => 'File kosong atau tidak memiliki baris data.']);
+            }
+
+            $aliasMap = [
+                'category' => ['category', 'kategori', 'kategori part', 'category name'],
+                'part_code' => ['part code', 'part_code', 'kode part', 'item no', 'parts', 'part', 'kode'],
+                'part_name' => ['part name', 'part_name', 'nama part', 'name'],
+                'desc' => ['desc', 'description', 'deskripsi', 'keterangan'],
+                'qty_installed' => ['jumlah part terpasang', 'qty installed', 'qty_installed', 'qty terpasang', 'jumlah terpasang', 'qty', 'jumlah'],
+                'cavity' => ['cavity', 'cavity number', 'cavity_number', 'no cavity'],
+                'actual_shoot' => ['achieve shoot', 'actual shoot', 'actual_shoot', 'shoot'],
+                'max_shoot' => ['max shoot', 'max_shoot', 'max shoot limit', 'shoot limit'],
+            ];
+
+            $detected = SpreadsheetReader::detectHeaderRow($rows, $aliasMap, 2, 15);
+            if (!$detected || (!isset($detected['columns']['part_code']) && !isset($detected['columns']['part_name']))) {
+                return back()->withErrors([
+                    'excel_file' => 'Header kolom "Part Code" tidak ditemukan. Gunakan template Komponen Part yang tersedia.',
+                ]);
+            }
+
+            $cols = $detected['columns'];
+            $dataRows = array_slice($rows, $detected['row_index'] + 1);
+
+            // Muat katalog Master Parts sekali untuk pencocokan cepat (case-insensitive)
+            $catalogAll = MasterPart::whereNull('dieset_id')->get();
+            $catalogByCode = [];
+            $catalogByName = [];
+            foreach ($catalogAll as $cat) {
+                if ($cat->part_code) {
+                    $catalogByCode[strtolower(trim($cat->part_code))] = $cat;
+                }
+                if ($cat->name) {
+                    $catalogByName[strtolower(trim($cat->name))] = $cat;
+                }
+            }
+
+            $imported = 0;
+            $updated = 0;
+            $skipped = 0;
+            $notFound = [];
+
+            DB::transaction(function () use (
+                $dieset,
+                $dataRows,
+                $cols,
+                $catalogByCode,
+                $catalogByName,
+                &$imported,
+                &$updated,
+                &$skipped,
+                &$notFound
+            ) {
+                foreach ($dataRows as $rowIdx => $row) {
+                    $rawCode = SpreadsheetReader::cell($row, $cols['part_code'] ?? null);
+                    $rawName = SpreadsheetReader::cell($row, $cols['part_name'] ?? null);
+                    if ($rawCode === null && $rawName === null) {
+                        $skipped++;
+                        continue;
+                    }
+
+                    // Jika sel berisi format gabungan "AM01.0001.04 - Neeple 3/4", ambil kode sebelum " - "
+                    $lookupCode = $rawCode;
+                    if ($lookupCode !== null && str_contains($lookupCode, ' - ')) {
+                        $lookupCode = trim(explode(' - ', $lookupCode, 2)[0]);
+                    }
+
+                    $catalog = null;
+                    if ($lookupCode !== null && isset($catalogByCode[strtolower($lookupCode)])) {
+                        $catalog = $catalogByCode[strtolower($lookupCode)];
+                    } elseif ($rawName !== null && isset($catalogByName[strtolower($rawName)])) {
+                        $catalog = $catalogByName[strtolower($rawName)];
+                    }
+
+                    if (!$catalog) {
+                        $label = $lookupCode ?: $rawName;
+                        if (count($notFound) < 5) {
+                            $notFound[] = $label;
+                        }
+                        $skipped++;
+                        continue;
+                    }
+
+                    $category = SpreadsheetReader::cell($row, $cols['category'] ?? null) ?: 'Komponen Umum';
+                    $desc = SpreadsheetReader::cell($row, $cols['desc'] ?? null) ?: ($catalog->description ?: $catalog->name);
+
+                    $rawQty = SpreadsheetReader::cell($row, $cols['qty_installed'] ?? null);
+                    $qtyInstalled = ($rawQty !== null && is_numeric(str_replace(',', '', $rawQty)))
+                        ? max(1, (int) round((float) str_replace(',', '', $rawQty)))
+                        : 1;
+
+                    $rawCavity = SpreadsheetReader::cell($row, $cols['cavity'] ?? null);
+                    if ($rawCavity !== null && preg_match('/^\d+\.0$/', $rawCavity)) {
+                        $rawCavity = substr($rawCavity, 0, -2);
+                    }
+                    $cavity = ($rawCavity !== null && $rawCavity !== '') ? $rawCavity : '1';
+
+                    $rawAchieve = SpreadsheetReader::cell($row, $cols['actual_shoot'] ?? null);
+                    $actualShoot = ($rawAchieve !== null && is_numeric(str_replace(',', '', $rawAchieve)))
+                        ? max(0, (int) round((float) str_replace(',', '', $rawAchieve)))
+                        : 0;
+
+                    $rawMax = SpreadsheetReader::cell($row, $cols['max_shoot'] ?? null);
+                    $maxShoot = ($rawMax !== null && is_numeric(str_replace(',', '', $rawMax)))
+                        ? max(0, (int) round((float) str_replace(',', '', $rawMax)))
+                        : (int) ($catalog->max_shoot ?? 3000000);
+
+                    $existing = $dieset->parts()
+                        ->where('category', $category)
+                        ->where('part_code', $catalog->part_code)
+                        ->where('cavity_number', $cavity)
+                        ->first();
+
+                    $payload = [
+                        'category' => $category,
+                        'part_code' => $catalog->part_code,
+                        'name' => $catalog->name,
+                        'description' => $desc,
+                        'current_stock' => (int) ($catalog->current_stock ?? 0),
+                        'min_stock' => (int) ($catalog->min_stock ?? 2),
+                        'qty_installed' => $qtyInstalled,
+                        'cavity_number' => $cavity,
+                        'actual_shoot' => $actualShoot,
+                        'max_shoot' => $maxShoot,
+                        'image_path' => $catalog->image_path,
+                        'status' => 'active',
+                    ];
+
+                    if ($existing) {
+                        $existing->update($payload);
+                        $updated++;
+                    } else {
+                        $dieset->parts()->create($payload);
+                        $imported++;
+                    }
+                }
+            });
+
+            if ($imported === 0 && $updated === 0 && !empty($notFound)) {
+                return back()->withErrors([
+                    'excel_file' => 'Tidak ada part yang berhasil diimpor. Kode part berikut tidak terdaftar di Master Parts: ' . implode(', ', $notFound),
+                ]);
+            }
+
+            $msg = "Import komponen part selesai! {$imported} part baru ditambahkan, {$updated} part diperbarui.";
+            if (!empty($notFound)) {
+                $msg .= ' Dilewati karena belum ada di Master Parts: ' . implode(', ', $notFound) . '.';
+            }
+
+            return back()->with('success', $msg);
+        } catch (\Throwable $e) {
+            return back()->withErrors(['excel_file' => 'Gagal memproses berkas Excel/CSV: ' . $e->getMessage()]);
+        }
+    }
+
     public function downloadTemplate(string $format = 'xlsx')
     {
         $headers = [

@@ -130,6 +130,10 @@ Route::middleware(['auth'])->group(function () {
         Route::resource('master-diesets', MasterDiesetController::class);
         Route::get('/master-molds/{id}/parts/create', [MasterDiesetController::class, 'createParts'])->name('master-diesets.parts.create');
         Route::get('/master-diesets/{id}/parts/create', [MasterDiesetController::class, 'createParts']);
+        Route::get('/master-diesets/{id}/parts/template/{format?}', [MasterDiesetController::class, 'downloadPartsTemplate'])->name('master-diesets.parts.template');
+        Route::get('/master-molds/{id}/parts/template/{format?}', [MasterDiesetController::class, 'downloadPartsTemplate']);
+        Route::post('/master-diesets/{id}/parts/import', [MasterDiesetController::class, 'importParts'])->name('master-diesets.parts.import');
+        Route::post('/master-molds/{id}/parts/import', [MasterDiesetController::class, 'importParts']);
         Route::post('/master-diesets/{id}/generate-parts', [MasterDiesetController::class, 'storeGeneratedParts'])->name('master-diesets.generate-parts');
         Route::put('/master-diesets/{dieset_id}/parts/{part_id}', [MasterDiesetController::class, 'updatePart'])->name('master-diesets.update-part');
         Route::delete('/master-diesets/{dieset_id}/parts/{part_id}', [MasterDiesetController::class, 'destroyPart'])->name('master-diesets.destroy-part');
