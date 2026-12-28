@@ -11,10 +11,33 @@
 
     <div x-data="{
         showDeleteModal: false,
+        showBulkDeleteModal: false,
         showImportModal: false,
         isUploading: false,
-        formData: { id: '', name: '' }
-    }" @keydown.escape.window="showDeleteModal = false; if(!isUploading) showImportModal = false">
+        pageIds: [{{ $inspections->pluck('id')->implode(',') }}],
+        selectedIds: [],
+        formData: { id: '', name: '' },
+        get allSelected() {
+            return this.pageIds.length > 0 && this.pageIds.every(id => this.selectedIds.includes(id));
+        },
+        get someSelected() {
+            return this.selectedIds.length > 0 && !this.allSelected;
+        },
+        toggleAll(checked) {
+            this.selectedIds = checked ? [...this.pageIds] : [];
+        },
+        toggleOne(id, checked) {
+            if (checked) {
+                if (!this.selectedIds.includes(id)) this.selectedIds.push(id);
+            } else {
+                this.selectedIds = this.selectedIds.filter(item => item !== id);
+            }
+        },
+        openDelete(item) {
+            this.formData = item;
+            this.showDeleteModal = true;
+        }
+    }" @keydown.escape.window="showDeleteModal = false; showBulkDeleteModal = false; if(!isUploading) showImportModal = false">
 
         <!-- Mission Control Header -->
         <div class="px-6 py-5 bg-white border-b border-slate-200">
@@ -39,7 +62,7 @@
                 </div>
                 
                 <div class="flex items-center gap-2.5 w-full sm:w-auto shrink-0 justify-start sm:justify-end">
-                    <button type="button" @click="isUploading = false; showImportModal = true" class="h-9 px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-2 hover:border-slate-400 focus:ring-4 focus:ring-slate-100 transition-all cursor-pointer whitespace-nowrap shrink-0">
+                    <button type="button" @click.stop="isUploading = false; showImportModal = true" class="h-9 px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-2 hover:border-slate-400 focus:ring-4 focus:ring-slate-100 transition-all cursor-pointer whitespace-nowrap shrink-0">
                         <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
                         <span>Upload Excel / CSV</span>
                     </button>
@@ -196,11 +219,39 @@
                         </form>
                     </div>
 
+                    <!-- Contextual Bulk Action Bar -->
+                    <div x-show="selectedIds.length > 0"
+                         style="display: none;"
+                         x-cloak
+                         class="px-4 py-2.5 bg-rose-50 border-b border-rose-200 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2 text-xs text-rose-900">
+                            <span class="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 rounded-md bg-rose-600 text-white font-mono font-bold tabular-nums" x-text="selectedIds.length"></span>
+                            <span class="font-semibold">item {{ $currentTabName }} dipilih</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" @click="selectedIds = []" class="h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold transition cursor-pointer">
+                                Batal Pilih
+                            </button>
+                            <button type="button" @click.stop="showBulkDeleteModal = true" class="h-8 px-3.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                <span>Hapus Terpilih (<span x-text="selectedIds.length"></span>)</span>
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- Table Content (Slate & Steel) -->
                     <div class="overflow-x-auto">
                         <table class="w-full text-xs text-left whitespace-nowrap">
                             <thead class="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
                                 <tr>
+                                    <th scope="col" class="px-3 py-3.5 text-center w-10 border-r border-slate-200">
+                                        <input type="checkbox"
+                                               :checked="allSelected"
+                                               x-effect="$el.indeterminate = someSelected"
+                                               @change="toggleAll($event.target.checked)"
+                                               aria-label="Pilih semua item di halaman ini"
+                                               class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                                    </th>
                                     <th scope="col" class="px-5 py-3.5 font-bold text-center border-r border-slate-200 w-16">No.</th>
                                     <th scope="col" class="px-5 py-3.5 font-bold border-r border-slate-200">Nama {{ $currentTabName }}</th>
                                     <th scope="col" class="px-5 py-3.5 font-bold text-center border-r border-slate-200 w-36">Kategori</th>
@@ -210,7 +261,15 @@
                             </thead>
                             <tbody class="divide-y divide-slate-100">
                                 @forelse($inspections as $index => $item)
-                                    <tr class="bg-white hover:bg-slate-50/80 transition-colors group">
+                                    <tr class="transition-colors group" :class="selectedIds.includes({{ $item->id }}) ? 'bg-blue-50/50 hover:bg-blue-50/70' : 'bg-white hover:bg-slate-50/80'">
+                                        <td class="px-3 py-3.5 text-center border-r border-slate-100">
+                                            <input type="checkbox"
+                                                   value="{{ $item->id }}"
+                                                   :checked="selectedIds.includes({{ $item->id }})"
+                                                   @change="toggleOne({{ $item->id }}, $event.target.checked)"
+                                                   aria-label="Pilih item {{ $item->name }}"
+                                                   class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                                        </td>
                                         <td class="px-5 py-3.5 text-center text-slate-400 border-r border-slate-100 font-mono tabular-nums">
                                             {{ $inspections->firstItem() + $index }}
                                         </td>
@@ -251,7 +310,7 @@
                                                    class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors border border-transparent hover:border-amber-200" title="Edit Item">
                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
                                                 </a>
-                                                <button type="button" @click="formData = @js($itemPayload); showDeleteModal = true"
+                                                <button type="button" @click.stop="openDelete(@js($itemPayload))"
                                                         class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 cursor-pointer" title="Hapus Item">
                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                                                 </button>
@@ -260,7 +319,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="5" class="px-6 py-14 text-center">
+                                        <td colspan="6" class="px-6 py-14 text-center">
                                             <div class="flex flex-col items-center justify-center max-w-sm mx-auto">
                                                 <div class="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 mb-3 border border-slate-200">
                                                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
@@ -307,28 +366,57 @@
         <!-- ======================================================== -->
         <!-- MODAL 3: DELETE KONFIRMASI                                -->
         <!-- ======================================================== -->
-        <div x-show="showDeleteModal" 
-             class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-sm p-4" 
+        <div x-show="showDeleteModal"
+             @click.self="showDeleteModal = false"
+             class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-sm p-4"
              style="display: none;"
-             x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" 
-             x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
              x-cloak>
-            <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden transform transition-all border border-slate-200" 
-                 @click.away="showDeleteModal = false">
-                
+            <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden border border-slate-200">
                 <div class="p-6 text-center">
                     <div class="mx-auto flex items-center justify-center w-14 h-14 rounded-full bg-rose-100 mb-4">
                         <svg class="text-rose-600 w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
                     </div>
                     <h3 class="text-base font-bold text-slate-900 mb-1.5">Hapus Data Kamus?</h3>
-                    <p class="mb-5 text-xs text-slate-500">Anda yakin ingin menghapus <span class="font-bold text-slate-800" x-text="formData.name"></span>? Tindakan ini dapat dibatalkan melalui audit log.</p>
+                    <p class="mb-5 text-xs text-slate-500">Anda yakin ingin menghapus <span class="font-bold text-slate-800" x-text="formData.name"></span>? Tindakan ini tercatat pada audit log.</p>
                     
                     <div class="flex justify-center space-x-2.5">
-                        <button @click="showDeleteModal = false" class="text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold px-4 py-2 transition shadow-2xs">Batal</button>
+                        <button type="button" @click="showDeleteModal = false" class="text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold px-4 py-2 transition cursor-pointer">Batal</button>
                         <form :action="`/master-inspections/${formData.id}`" method="POST" class="inline-flex">
                             @csrf @method('DELETE')
-                            <button type="submit" class="text-white bg-rose-600 hover:bg-rose-700 rounded-lg text-xs font-bold px-4 py-2 transition shadow-2xs">
+                            <button type="submit" class="text-white bg-rose-600 hover:bg-rose-700 rounded-lg text-xs font-bold px-4 py-2 transition cursor-pointer">
                                 Ya, Hapus Data
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ======================================================== -->
+        <!-- MODAL 3B: BULK DELETE KONFIRMASI                         -->
+        <!-- ======================================================== -->
+        <div x-show="showBulkDeleteModal"
+             @click.self="showBulkDeleteModal = false"
+             class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-sm p-4"
+             style="display: none;"
+             x-cloak>
+            <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden border border-slate-200">
+                <div class="p-6 text-center">
+                    <div class="mx-auto flex items-center justify-center w-14 h-14 rounded-full bg-rose-100 mb-4">
+                        <svg class="text-rose-600 w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-900 mb-1.5">Hapus <span x-text="selectedIds.length"></span> Data Kamus?</h3>
+                    <p class="mb-5 text-xs text-slate-500">Anda yakin ingin menghapus <strong class="text-slate-800" x-text="selectedIds.length"></strong> item {{ strtolower($currentTabName) }} yang dipilih sekaligus?</p>
+
+                    <div class="flex justify-center space-x-2.5">
+                        <button type="button" @click="showBulkDeleteModal = false" class="text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold px-4 py-2 transition cursor-pointer">Batal</button>
+                        <form action="{{ route('master-inspections.bulk-destroy') }}" method="POST" class="inline-flex">
+                            @csrf @method('DELETE')
+                            <template x-for="id in selectedIds" :key="id">
+                                <input type="hidden" name="ids[]" :value="id">
+                            </template>
+                            <button type="submit" class="text-white bg-rose-600 hover:bg-rose-700 rounded-lg text-xs font-bold px-4 py-2 transition cursor-pointer">
+                                Ya, Hapus Semua (<span x-text="selectedIds.length"></span>)
                             </button>
                         </form>
                     </div>
@@ -340,11 +428,11 @@
         <!-- MODAL 4: UPLOAD EXCEL / CSV MASTER INSPECTION            -->
         <!-- ======================================================== -->
         <div x-show="showImportModal"
+             @click.self="if(!isUploading) showImportModal = false"
              class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-4"
              style="display: none;"
              x-cloak>
-            <div class="bg-white rounded-xl shadow-lg w-full max-w-lg overflow-hidden border border-slate-200"
-                 @click.away="if(!isUploading) showImportModal = false">
+            <div class="bg-white rounded-xl shadow-lg w-full max-w-lg overflow-hidden border border-slate-200">
 
                 <div class="flex justify-between items-center px-6 py-4 border-b border-slate-200 bg-slate-50">
                     <div>

@@ -211,11 +211,37 @@ class MasterDiesetController extends Controller
     public function destroy($id): RedirectResponse
     {
         $masterDieset = MasterDieset::findOrFail($id);
-        if ($masterDieset->parts()->count() > 0) {
-            return redirect()->route('master-diesets.index')->with('error', 'Gagal! Mold tidak bisa dihapus karena memiliki item Parts.');
+
+        DB::transaction(function () use ($masterDieset) {
+            $masterDieset->parts()->delete();
+            $masterDieset->delete();
+        });
+
+        return back()->with('success', "Data Master Mold \"{$masterDieset->name}\" berhasil dihapus!");
+    }
+
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+        ]);
+
+        $diesets = MasterDieset::whereIn('id', $validated['ids'])->get();
+        if ($diesets->isEmpty()) {
+            return back()->with('error', 'Tidak ada data Master Mold yang dipilih untuk dihapus.');
         }
-        $masterDieset->delete();
-        return redirect()->route('master-diesets.index')->with('success', 'Data Master Mold berhasil dihapus!');
+
+        $deletedCount = 0;
+        DB::transaction(function () use ($diesets, &$deletedCount) {
+            foreach ($diesets as $dieset) {
+                $dieset->parts()->delete();
+                $dieset->delete();
+                $deletedCount++;
+            }
+        });
+
+        return back()->with('success', "{$deletedCount} data Master Mold berhasil dihapus!");
     }
 
     // =========================================================================

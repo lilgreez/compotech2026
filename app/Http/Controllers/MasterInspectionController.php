@@ -110,8 +110,31 @@ class MasterInspectionController extends Controller
 
     public function destroy($id)
     {
-        MasterInspection::findOrFail($id)->delete();
-        return back()->with('success', 'Data berhasil dihapus!');
+        $item = MasterInspection::findOrFail($id);
+        $name = $item->name;
+        $item->delete();
+        return back()->with('success', "Data \"{$name}\" berhasil dihapus!");
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+        ]);
+
+        $items = MasterInspection::whereIn('id', $validated['ids'])->get();
+        if ($items->isEmpty()) {
+            return back()->with('error', 'Tidak ada data Master Inspection yang dipilih untuk dihapus.');
+        }
+
+        $deletedCount = 0;
+        foreach ($items as $item) {
+            $item->delete();
+            $deletedCount++;
+        }
+
+        return back()->with('success', "{$deletedCount} data Master Inspection berhasil dihapus!");
     }
 
     public function downloadTemplate(string $format = 'xlsx')

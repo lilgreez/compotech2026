@@ -232,7 +232,31 @@ class MasterPartController extends Controller
         }
         $part->delete();
 
-        return back()->with('success', 'Data Master Part berhasil dihapus!');
+        return back()->with('success', "Data Master Part \"{$part->name}\" berhasil dihapus!");
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+        ]);
+
+        $parts = MasterPart::whereNull('dieset_id')->whereIn('id', $validated['ids'])->get();
+        if ($parts->isEmpty()) {
+            return back()->with('error', 'Tidak ada data Master Part yang dipilih untuk dihapus.');
+        }
+
+        $deletedCount = 0;
+        foreach ($parts as $part) {
+            if ($part->image_path && Storage::disk('public')->exists($part->image_path)) {
+                Storage::disk('public')->delete($part->image_path);
+            }
+            $part->delete();
+            $deletedCount++;
+        }
+
+        return back()->with('success', "{$deletedCount} data Master Part berhasil dihapus!");
     }
 
     public function downloadTemplate(string $format = 'xlsx')
