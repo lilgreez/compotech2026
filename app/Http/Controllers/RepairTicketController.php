@@ -44,6 +44,7 @@ class RepairTicketController extends Controller
                 $q->where('ticket_number', 'like', "%{$search}%")
                     ->orWhere('damage_type', 'like', "%{$search}%")
                     ->orWhere('issue_description', 'like', "%{$search}%")
+                    ->orWhere('technician_name', 'like', "%{$search}%")
                     ->orWhere('technician_notes', 'like', "%{$search}%")
                     ->orWhereHas('dieset', function ($sub) use ($search) {
                         $sub->where('name', 'like', "%{$search}%")
@@ -133,6 +134,7 @@ class RepairTicketController extends Controller
             'damage_type_custom' => 'nullable|string|max:150',
             'issue_description' => 'required|string|max:2000',
             'priority' => 'required|in:Low,Medium,High,Urgent',
+            'technician_name' => 'nullable|string|max:150',
             'technician_user_id' => 'nullable|exists:users,id',
             'target_completion_at' => 'nullable|date',
             'evidence_photo' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:3072',
@@ -153,14 +155,27 @@ class RepairTicketController extends Controller
 
         $user = Auth::user();
         $canSupervise = $user && ($user->hasRole('Admin') || $user->hasRole('Supervisor'));
-        $assignedTechId = $canSupervise && !empty($validated['technician_user_id'])
-            ? (int) $validated['technician_user_id']
-            : null;
+        $assignedTechName = null;
+        $assignedTechId = null;
+
+        if ($canSupervise) {
+            $rawTechName = trim((string) ($validated['technician_name'] ?? ''));
+            if ($rawTechName !== '') {
+                $assignedTechName = $rawTechName;
+                $matchedUser = User::where('name', $rawTechName)->first();
+                $assignedTechId = $matchedUser?->id;
+            } elseif (!empty($validated['technician_user_id'])) {
+                $matchedUser = User::find((int) $validated['technician_user_id']);
+                $assignedTechId = $matchedUser?->id;
+                $assignedTechName = $matchedUser?->name;
+            }
+        }
+
         $targetAt = !empty($validated['target_completion_at'])
             ? Carbon::parse($validated['target_completion_at'])
             : null;
 
-        $ticket = DB::transaction(function () use ($validated, $damageType, $photoPath, $assignedTechId, $targetAt) {
+        $ticket = DB::transaction(function () use ($validated, $damageType, $photoPath, $assignedTechId, $assignedTechName, $targetAt) {
             $dieset = MasterDieset::findOrFail($validated['dieset_id']);
 
             $ticket = RepairTicket::create([
@@ -170,11 +185,12 @@ class RepairTicketController extends Controller
                 'damage_type' => $damageType,
                 'reporter_user_id' => Auth::id(),
                 'technician_user_id' => $assignedTechId,
+                'technician_name' => $assignedTechName,
                 'issue_description' => trim($validated['issue_description']),
                 'priority' => $validated['priority'],
                 'target_completion_at' => $targetAt,
                 'evidence_photo' => $photoPath,
-                'status' => $assignedTechId ? 'In Progress' : 'Open',
+                'status' => ($assignedTechName || $assignedTechId) ? 'In Progress' : 'Open',
                 'progress_percent' => 0,
             ]);
 
@@ -186,9 +202,8 @@ class RepairTicketController extends Controller
             if ($targetAt) {
                 $noteParts[] = 'Target selesai: ' . $targetAt->format('d M Y H:i') . ' WIB';
             }
-            if ($assignedTechId) {
-                $techName = User::find($assignedTechId)?->name ?? 'Teknisi';
-                $noteParts[] = "Langsung ditugaskan ke: {$techName}";
+            if ($assignedTechName) {
+                $noteParts[] = "Langsung ditugaskan ke: {$assignedTechName}";
             }
 
             RepairTicketLog::create([
@@ -222,17 +237,26 @@ class RepairTicketController extends Controller
         $ticket = RepairTicket::findOrFail($id);
 
         $validated = $request->validate([
-            'technician_user_id' => 'required|exists:users,id',
+            'technician_name' => 'nullable|string|max:150',
+            'technician_user_id' => 'nullable|exists:users,id',
             'priority' => 'nullable|in:Low,Medium,High,Urgent',
             'target_completion_at' => 'nullable|date',
             'note' => 'nullable|string|max:1000',
         ]);
 
-        $technician = User::findOrFail($validated['technician_user_id']);
+        $rawTechName = trim((string) ($validated['technician_name'] ?? ''));
+        $matchedUser = null;
+        if ($rawTechName !== '') {
+            $matchedUser = User::where('name', $rawTechName)->first();
+        } elseif (!empty($validated['technician_user_id'])) {
+            $matchedUser = User::find((int) $validated['technician_user_id']);
+            $rawTechName = $matchedUser?->name ?? '';
+        }
 
-        DB::transaction(function () use ($ticket, $validated, $technician) {
+        DB::transaction(function () use ($ticket, $validated, $rawTechName, $matchedUser) {
             $oldPriority = $ticket->priority;
-            $ticket->technician_user_id = $technician->id;
+            $ticket->technician_name = $rawTechName !== '' ? $rawTechName : null;
+            $ticket->technician_user_id = $matchedUser?->id;
 
             if (!empty($validated['priority'])) {
                 $ticket->priority = $validated['priority'];
@@ -240,12 +264,16 @@ class RepairTicketController extends Controller
             if (!empty($validated['target_completion_at'])) {
                 $ticket->target_completion_at = Carbon::parse($validated['target_completion_at']);
             }
-            if ($ticket->status === 'Open') {
+            if ($rawTechName !== '' && $ticket->status === 'Open') {
                 $ticket->status = 'In Progress';
             }
             $ticket->save();
 
-            $details = ["Tiket ditugaskan kepada {$technician->name}."];
+            $details = [
+                $rawTechName !== ''
+                    ? "Tiket ditugaskan kepada {$rawTechName}."
+                    : 'Penugasan teknisi dikosongkan (belum ditentukan).',
+            ];
             if ($ticket->priority !== $oldPriority) {
                 $details[] = "Urgensi disesuaikan oleh supervisi: {$oldPriority} -> {$ticket->priority}.";
             }

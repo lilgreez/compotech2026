@@ -17,6 +17,7 @@ class RepairTicket extends Model
         'damage_type',
         'reporter_user_id',
         'technician_user_id',
+        'technician_name',
         'issue_description',
         'priority',
         'target_completion_at',
@@ -51,6 +52,15 @@ class RepairTicket extends Model
     public function technician()
     {
         return $this->belongsTo(User::class, 'technician_user_id');
+    }
+
+    public function getAssignedTechnicianDisplayAttribute(): ?string
+    {
+        if (!empty($this->technician_name) && trim((string) $this->technician_name) !== '') {
+            return trim((string) $this->technician_name);
+        }
+
+        return $this->technician?->name;
     }
 
     public function logs()

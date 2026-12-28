@@ -332,12 +332,15 @@
 
                                     <!-- Teknisi PIC -->
                                     <td class="px-4 py-3 border-r border-gray-100 text-xs">
-                                        @if($ticket->technician)
+                                        @php
+                                            $techDisplay = $ticket->assigned_technician_display;
+                                        @endphp
+                                        @if($techDisplay)
                                             <div class="font-semibold text-slate-900 flex items-center space-x-1.5">
                                                 <div class="w-5 h-5 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-[10px] shrink-0">
-                                                    {{ substr($ticket->technician->name, 0, 1) }}
+                                                    {{ strtoupper(substr($techDisplay, 0, 1)) }}
                                                 </div>
-                                                <span class="truncate max-w-[130px]">{{ $ticket->technician->name }}</span>
+                                                <span class="truncate max-w-[130px]">{{ $techDisplay }}</span>
                                             </div>
                                         @else
                                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">

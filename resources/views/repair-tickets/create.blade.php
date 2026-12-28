@@ -490,22 +490,24 @@
                         <!-- Penugasan Teknisi (Supervisi) -->
                         @if($canSupervise)
                             <div>
-                                <label for="technician-select" class="block text-xs font-semibold text-gray-700 mb-1.5">
-                                    Tugaskan ke Teknisi (Supervisi)
+                                <label for="technician-name" class="block text-xs font-semibold text-gray-700 mb-1.5">
+                                    Tugaskan ke Teknisi (Supervisi) <span class="font-normal text-gray-400">(Opsional)</span>
                                 </label>
-                                <select
-                                    id="technician-select"
-                                    name="technician_user_id"
-                                    class="w-full h-[38px] px-3 text-xs border border-gray-300 rounded-lg bg-white font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                                <input
+                                    id="technician-name"
+                                    type="text"
+                                    name="technician_name"
+                                    list="technician-suggestions"
+                                    value="{{ old('technician_name') }}"
+                                    placeholder="Ketik nama teknisi (kosongkan jika masuk antrian Open)..."
+                                    class="w-full h-[38px] px-3 text-xs border border-gray-300 rounded-lg bg-white font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 placeholder:text-gray-400"
                                 >
-                                    <option value="">Tentukan Nanti (Masuk Antrian Open)</option>
+                                <datalist id="technician-suggestions">
                                     @foreach($technicians as $tech)
-                                        <option value="{{ $tech->id }}" {{ old('technician_user_id') == $tech->id ? 'selected' : '' }}>
-                                            {{ $tech->name }} ({{ $tech->role_name }})
-                                        </option>
+                                        <option value="{{ $tech->name }}"></option>
                                     @endforeach
-                                </select>
-                                <p class="text-[11px] text-gray-400 mt-1">Jika teknisi dipilih sekarang, status tiket otomatis menjadi In Progress.</p>
+                                </datalist>
+                                <p class="text-[11px] text-gray-400 mt-1">Opsional. Jika nama teknisi diisi, status tiket otomatis menjadi In Progress.</p>
                             </div>
                         @else
                             <div class="p-3.5 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-800 mt-5">
