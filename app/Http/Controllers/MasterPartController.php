@@ -58,7 +58,7 @@ class MasterPartController extends Controller
             $usagesByCode = MasterPart::with('dieset:id,kode_mold,name,status,ownership')
                 ->whereNotNull('dieset_id')
                 ->whereIn('part_code', $pagePartCodes)
-                ->get(['id', 'dieset_id', 'part_code', 'category', 'cavity_number'])
+                ->get(['id', 'dieset_id', 'part_code', 'category', 'cavity_number', 'qty_installed'])
                 ->filter(fn ($row) => $row->dieset !== null)
                 ->groupBy('part_code')
                 ->map(function ($rows) {
@@ -77,7 +77,7 @@ class MasterPartController extends Controller
                             'name' => $first->dieset->name,
                             'status' => $first->dieset->status,
                             'ownership' => $first->dieset->ownership ?: '-',
-                            'qty_in_mold' => $moldRows->count(),
+                            'qty_in_mold' => (int) $moldRows->sum(fn ($r) => max(1, (int) ($r->qty_installed ?? 1))),
                             'cavities' => $cavities,
                             'category' => $first->category ?: '-',
                         ];
@@ -85,7 +85,7 @@ class MasterPartController extends Controller
 
                     return [
                         'mold_count' => $byMold->count(),
-                        'total_slots' => $rows->count(),
+                        'total_slots' => (int) $rows->sum(fn ($r) => max(1, (int) ($r->qty_installed ?? 1))),
                         'molds' => $byMold->all(),
                     ];
                 });
@@ -124,10 +124,10 @@ class MasterPartController extends Controller
 
         $installedRows = MasterPart::whereNotNull('dieset_id')
             ->where('part_code', $part->part_code)
-            ->get(['dieset_id']);
+            ->get(['dieset_id', 'qty_installed']);
         $usageStats = [
             'mold_count' => $installedRows->pluck('dieset_id')->unique()->count(),
-            'total_slots' => $installedRows->count(),
+            'total_slots' => (int) $installedRows->sum(fn ($r) => max(1, (int) ($r->qty_installed ?? 1))),
         ];
 
         return view('admin.master-parts.form', compact('part', 'isEdit', 'usageStats'));

@@ -24,7 +24,7 @@ class MasterDiesetController extends Controller
         }
 
         $query = MasterDieset::with([
-            'parts:id,dieset_id,part_code,name,category,cavity_number,current_stock,min_stock',
+            'parts:id,dieset_id,part_code,name,category,cavity_number,current_stock,qty_installed,min_stock',
         ])->withCount('parts');
 
         if ($search) {
@@ -250,14 +250,80 @@ class MasterDiesetController extends Controller
     
     public function show($id): View
     {
-        $dieset = MasterDieset::with('parts')->findOrFail($id);
+        $dieset = MasterDieset::with(['parts' => function ($q) {
+            $q->orderBy('category')->orderBy('id');
+        }])->findOrFail($id);
+
+        // Sinkronisasi stok & min_stock live dari katalog Master Parts (dieset_id IS NULL)
+        $partCodes = $dieset->parts->pluck('part_code')->filter()->unique()->values();
+        $catalogMap = $partCodes->isNotEmpty()
+            ? MasterPart::whereNull('dieset_id')
+                ->whereIn('part_code', $partCodes)
+                ->get(['part_code', 'current_stock', 'min_stock', 'max_shoot'])
+                ->keyBy('part_code')
+            : collect();
+
+        foreach ($dieset->parts as $part) {
+            if ($part->part_code && $catalogMap->has($part->part_code)) {
+                $cat = $catalogMap->get($part->part_code);
+                $part->live_stock = (int) $cat->current_stock;
+                $part->live_min_stock = (int) ($cat->min_stock ?? 2);
+            } else {
+                $part->live_stock = (int) ($part->current_stock ?? 0);
+                $part->live_min_stock = (int) ($part->min_stock ?? 2);
+            }
+        }
 
         // Mengelompokkan parts berdasarkan kategori agar UI Table bisa di-rowspan
-        $groupedParts = $dieset->parts->groupBy('category');
+        $groupedParts = $dieset->parts->groupBy(fn ($p) => $p->category ?: 'Umum');
         $lastUsedMap = $this->resolveLastUsedMap(collect([$dieset]), [$dieset->id]);
         $lastUsedInfo = $lastUsedMap[$dieset->id] ?? ['label' => null, 'source' => null];
+        $existingCategories = MasterPart::whereNotNull('dieset_id')
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category')
+            ->values();
 
-        return view('admin.master-diesets.show', compact('dieset', 'groupedParts', 'lastUsedInfo'));
+        return view('admin.master-diesets.show', compact(
+            'dieset',
+            'groupedParts',
+            'lastUsedInfo',
+            'existingCategories'
+        ));
+    }
+
+    public function createParts($id): View
+    {
+        $dieset = MasterDieset::findOrFail($id);
+
+        $catalogParts = MasterPart::whereNull('dieset_id')
+            ->orderBy('part_code')
+            ->get(['id', 'part_code', 'name', 'description', 'current_stock', 'min_stock', 'max_shoot'])
+            ->map(fn ($p) => [
+                'id' => $p->id,
+                'part_code' => (string) $p->part_code,
+                'name' => (string) $p->name,
+                'description' => (string) ($p->description ?: ''),
+                'current_stock' => (int) ($p->current_stock ?? 0),
+                'min_stock' => (int) ($p->min_stock ?? 2),
+                'max_shoot' => (int) ($p->max_shoot ?? 3000000),
+            ])
+            ->values();
+
+        $existingCategories = MasterPart::whereNotNull('dieset_id')
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category')
+            ->merge(['Cooling System', 'Ejection System', 'Mechanical & Fasteners', 'Cavity & Core', 'Hot Runner', 'Slider & Lifter'])
+            ->unique()
+            ->sort()
+            ->values();
+
+        return view('admin.master-diesets.add-parts', compact('dieset', 'catalogParts', 'existingCategories'));
     }
 
     private function resolveLastUsedMap($diesets, array $ids): array
@@ -330,55 +396,108 @@ class MasterDiesetController extends Controller
         return $result;
     }
 
-    public function storeGeneratedParts(Request $request, $id)
+    public function storeGeneratedParts(Request $request, $id): RedirectResponse
     {
         $dieset = MasterDieset::findOrFail($id);
-        
-        $request->validate([
+
+        $validated = $request->validate([
             'category' => 'required|string|max:255',
-            'parts' => 'required|array',
-            'parts.*.cavity' => 'required|integer',
-            'parts.*.code' => 'required|string|max:255',
-            'parts.*.name' => 'required|string|max:255',
-            'parts.*.desc' => 'nullable|string|max:255',
-            'parts.*.shoot' => 'required|integer|min:0',
+            'parts' => 'required|array|min:1',
+            'parts.*.master_part_id' => 'required|integer|exists:master_parts,id',
+            'parts.*.desc' => 'nullable|string|max:1000',
+            'parts.*.qty_installed' => 'required|integer|min:1|max:9999',
+            'parts.*.cavity' => 'nullable|string|max:50',
+            'parts.*.actual_shoot' => 'nullable|integer|min:0',
+            'parts.*.max_shoot' => 'nullable|integer|min:0',
+        ], [
+            'category.required' => 'Kategori part wajib diisi.',
+            'parts.required' => 'Minimal tambahkan 1 part komponen.',
+            'parts.*.master_part_id.required' => 'Setiap baris wajib memilih part dari Master Parts.',
+            'parts.*.master_part_id.exists' => 'Part yang dipilih tidak ditemukan pada Master Parts.',
+            'parts.*.qty_installed.required' => 'Jumlah part terpasang wajib diisi.',
+            'parts.*.qty_installed.min' => 'Jumlah part terpasang minimal 1.',
         ]);
 
-        $partCodes = collect($request->parts)->pluck('code')->filter()->unique()->values();
-        $catalogStocks = $partCodes->isNotEmpty()
-            ? MasterPart::whereNull('dieset_id')->whereIn('part_code', $partCodes)->pluck('current_stock', 'part_code')
-            : collect();
+        $masterIds = collect($validated['parts'])->pluck('master_part_id')->unique()->values();
+        $catalogById = MasterPart::whereNull('dieset_id')
+            ->whereIn('id', $masterIds)
+            ->get()
+            ->keyBy('id');
 
-        foreach ($request->parts as $partData) {
-            $dieset->parts()->create([
-                'category' => $request->category,
-                'cavity_number' => $partData['cavity'],
-                'part_code' => $partData['code'],
-                'name' => $partData['name'],
-                'description' => $partData['desc'] ?? null,
-                'actual_shoot' => $partData['shoot'],
-                'max_shoot' => 3000000,
-                'current_stock' => (int) ($catalogStocks[$partData['code']] ?? 0),
-                'status' => 'active'
-            ]);
+        if ($catalogById->count() !== $masterIds->count()) {
+            return back()
+                ->withInput()
+                ->withErrors(['parts' => 'Pastikan semua part yang dipilih berasal dari katalog Master Parts yang aktif.']);
         }
 
-        return back()->with('success', 'Item Parts berhasil di-generate dan disimpan!');
+        $category = trim($validated['category']);
+        $savedCount = 0;
+
+        DB::transaction(function () use ($dieset, $validated, $catalogById, $category, &$savedCount) {
+            foreach ($validated['parts'] as $row) {
+                $catalog = $catalogById->get((int) $row['master_part_id']);
+                if (!$catalog) {
+                    continue;
+                }
+
+                $desc = isset($row['desc']) && trim((string) $row['desc']) !== ''
+                    ? trim((string) $row['desc'])
+                    : ($catalog->description ?: $catalog->name);
+
+                $cavity = isset($row['cavity']) && trim((string) $row['cavity']) !== ''
+                    ? trim((string) $row['cavity'])
+                    : '1';
+
+                $dieset->parts()->create([
+                    'category' => $category,
+                    'part_code' => $catalog->part_code,
+                    'name' => $catalog->name,
+                    'description' => $desc,
+                    'current_stock' => (int) ($catalog->current_stock ?? 0),
+                    'min_stock' => (int) ($catalog->min_stock ?? 2),
+                    'qty_installed' => (int) $row['qty_installed'],
+                    'cavity_number' => $cavity,
+                    'actual_shoot' => isset($row['actual_shoot']) ? (int) $row['actual_shoot'] : 0,
+                    'max_shoot' => isset($row['max_shoot']) && $row['max_shoot'] !== ''
+                        ? (int) $row['max_shoot']
+                        : (int) ($catalog->max_shoot ?? 3000000),
+                    'image_path' => $catalog->image_path,
+                    'status' => 'active',
+                ]);
+                $savedCount++;
+            }
+        });
+
+        return redirect()
+            ->route('master-diesets.show', $dieset->id)
+            ->with('success', "{$savedCount} item komponen pada kategori \"{$category}\" berhasil ditambahkan ke mold!");
     }
 
-    public function updatePart(Request $request, $dieset_id, $part_id)
+    public function updatePart(Request $request, $dieset_id, $part_id): RedirectResponse
     {
         $part = MasterPart::where('dieset_id', $dieset_id)->findOrFail($part_id);
-        
+
         $validated = $request->validate([
-            'part_code' => 'required|string|max:255',
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string|max:255',
+            'category' => 'required|string|max:255',
+            'description' => 'nullable|string|max:1000',
+            'qty_installed' => 'required|integer|min:1|max:9999',
+            'cavity_number' => 'nullable|string|max:50',
             'actual_shoot' => 'required|integer|min:0',
+            'max_shoot' => 'required|integer|min:0',
         ]);
 
-        $part->update($validated);
-        return back()->with('success', 'Data Part berhasil diperbarui!');
+        $part->update([
+            'category' => trim($validated['category']),
+            'description' => isset($validated['description']) ? trim((string) $validated['description']) : null,
+            'qty_installed' => (int) $validated['qty_installed'],
+            'cavity_number' => isset($validated['cavity_number']) && trim((string) $validated['cavity_number']) !== ''
+                ? trim((string) $validated['cavity_number'])
+                : '1',
+            'actual_shoot' => (int) $validated['actual_shoot'],
+            'max_shoot' => (int) $validated['max_shoot'],
+        ]);
+
+        return back()->with('success', 'Data komponen part berhasil diperbarui!');
     }
 
     public function destroyPart($dieset_id, $part_id)

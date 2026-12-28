@@ -296,6 +296,7 @@
                                         'category' => $p->category ?: 'Umum',
                                         'cavity_number' => $p->cavity_number,
                                         'current_stock' => (int) $p->current_stock,
+                                        'qty_installed' => max(1, (int) ($p->qty_installed ?? 1)),
                                         'min_stock' => (int) ($p->min_stock ?? 2),
                                     ])->values()->all();
                                     $partsModalPayload = [
@@ -606,6 +607,7 @@
                                     <th class="px-4 py-3 font-bold">Nama Part</th>
                                     <th class="px-4 py-3 font-bold">Kategori</th>
                                     <th class="px-4 py-3 font-bold text-center">Cavity</th>
+                                    <th class="px-4 py-3 font-bold text-center">Terpasang</th>
                                     <th class="px-4 py-3 font-bold text-right">Stok</th>
                                 </tr>
                             </thead>
@@ -616,6 +618,9 @@
                                         <td class="px-4 py-2.5 font-semibold text-slate-900" x-text="part.name"></td>
                                         <td class="px-4 py-2.5 text-slate-600" x-text="part.category"></td>
                                         <td class="px-4 py-2.5 text-center font-mono tabular-nums text-slate-700" x-text="part.cavity_number ?? '-'"></td>
+                                        <td class="px-4 py-2.5 text-center font-mono tabular-nums">
+                                            <span class="px-2 py-0.5 rounded font-bold bg-blue-50 text-blue-700 border border-blue-200" x-text="(part.qty_installed || 1) + ' unit'"></span>
+                                        </td>
                                         <td class="px-4 py-2.5 text-right font-mono tabular-nums">
                                             <span class="px-2 py-0.5 rounded font-bold"
                                                   :class="part.current_stock <= part.min_stock ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'"

@@ -22,6 +22,7 @@ class MasterPart extends Model
         'max_shoot',
         'item_notes',
         'current_stock',
+        'qty_installed',
         'min_stock',
         'is_ordered',
         'ordered_at',
@@ -33,6 +34,7 @@ class MasterPart extends Model
 
     protected $casts = [
         'current_stock' => 'integer',
+        'qty_installed' => 'integer',
         'min_stock' => 'integer',
         'is_ordered' => 'boolean',
         'ordered_at' => 'datetime',
