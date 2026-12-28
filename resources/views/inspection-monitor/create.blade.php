@@ -20,7 +20,7 @@
             molds: @js($moldList),
             initialMoldId: {{ (int) old('dieset_id', $selectedDiesetId) }},
             initialInspectionDate: @js(old('inspection_date', now('Asia/Jakarta')->format('Y-m-d\TH:i'))),
-            defaultCheckpoints: @js($defaultCheckpoints),
+            defaultCheckpoints: @js(old('checkpoints', $defaultCheckpoints)),
             partsEndpointBase: @js(url('/inspections/mold-parts'))
         })"
         x-init="init()"
@@ -478,7 +478,7 @@
                                             :name="`checkpoints[${idx}][area]`"
                                             x-model="cp.area"
                                             required
-                                            placeholder="Area..."
+                                            placeholder="Area pemeriksaan..."
                                             class="w-full px-2.5 py-1.5 text-xs font-semibold border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
                                         >
                                     </td>
@@ -500,19 +500,35 @@
                                         >
                                     </td>
                                     <td class="px-4 py-3 text-center">
-                                        <div class="inline-flex rounded-lg border border-gray-300 bg-white p-0.5">
-                                            <label class="px-2.5 py-1.5 rounded-md text-xs font-bold cursor-pointer transition" :class="cp.result === 'OK' ? 'bg-emerald-600 text-white' : 'text-gray-600 hover:bg-gray-50'">
-                                                <input type="radio" :name="`checkpoints[${idx}][result]`" value="OK" x-model="cp.result" class="sr-only">
+                                        <input type="hidden" :name="`checkpoints[${idx}][result]`" :value="cp.result">
+                                        <div class="inline-flex rounded-lg border border-gray-300 bg-white p-0.5" role="group" aria-label="Hasil checksheet">
+                                            <button
+                                                type="button"
+                                                @click="cp.result = 'OK'"
+                                                :aria-pressed="(cp.result === 'OK').toString()"
+                                                class="px-2.5 py-1.5 rounded-md text-xs font-bold cursor-pointer transition"
+                                                :class="cp.result === 'OK' ? 'bg-emerald-600 text-white' : 'text-gray-600 hover:bg-gray-50'"
+                                            >
                                                 OK
-                                            </label>
-                                            <label class="px-2.5 py-1.5 rounded-md text-xs font-bold cursor-pointer transition" :class="cp.result === 'NG' ? 'bg-red-600 text-white' : 'text-gray-600 hover:bg-gray-50'">
-                                                <input type="radio" :name="`checkpoints[${idx}][result]`" value="NG" x-model="cp.result" class="sr-only">
+                                            </button>
+                                            <button
+                                                type="button"
+                                                @click="cp.result = 'NG'"
+                                                :aria-pressed="(cp.result === 'NG').toString()"
+                                                class="px-2.5 py-1.5 rounded-md text-xs font-bold cursor-pointer transition"
+                                                :class="cp.result === 'NG' ? 'bg-red-600 text-white' : 'text-gray-600 hover:bg-gray-50'"
+                                            >
                                                 NG
-                                            </label>
-                                            <label class="px-2.5 py-1.5 rounded-md text-xs font-bold cursor-pointer transition" :class="cp.result === 'N/A' ? 'bg-slate-700 text-white' : 'text-gray-600 hover:bg-gray-50'">
-                                                <input type="radio" :name="`checkpoints[${idx}][result]`" value="N/A" x-model="cp.result" class="sr-only">
+                                            </button>
+                                            <button
+                                                type="button"
+                                                @click="cp.result = 'N/A'"
+                                                :aria-pressed="(cp.result === 'N/A').toString()"
+                                                class="px-2.5 py-1.5 rounded-md text-xs font-bold cursor-pointer transition"
+                                                :class="cp.result === 'N/A' ? 'bg-slate-700 text-white' : 'text-gray-600 hover:bg-gray-50'"
+                                            >
                                                 N/A
-                                            </label>
+                                            </button>
                                         </div>
                                     </td>
                                     <td class="px-4 py-3">
@@ -547,7 +563,7 @@
                 <div class="px-6 py-4 bg-slate-50/70 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                         <h2 class="text-sm font-bold text-gray-900">3. Checksheet Komponen &amp; Spare Part Mold</h2>
-                        <p class="text-xs text-gray-500 mt-0.5">Evaluasi kondisi tiap komponen terpasang (`OK`, `Repair`, atau `Replace`) beserta jenis kerusakan &amp; tindakan.</p>
+                        <p class="text-xs text-gray-500 mt-0.5">Evaluasi kondisi tiap komponen terpasang (OK, Repair, atau Replace) beserta jenis kerusakan &amp; tindakan.</p>
                     </div>
                     <span x-show="moldParts.length > 0" class="px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold tabular-nums">
                         <span x-text="moldParts.length"></span> Komponen Terpasang
@@ -588,19 +604,35 @@
                                     </div>
                                 </div>
 
-                                <div class="inline-flex rounded-lg border border-gray-300 bg-white p-0.5 shrink-0 self-start lg:self-center">
-                                    <label class="px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer transition" :class="p.condition === 'OK' ? 'bg-emerald-600 text-white' : 'text-gray-600 hover:bg-gray-50'">
-                                        <input type="radio" :name="`parts[${pIdx}][condition]`" value="OK" x-model="p.condition" class="sr-only">
+                                <input type="hidden" :name="`parts[${pIdx}][condition]`" :value="p.condition">
+                                <div class="inline-flex rounded-lg border border-gray-300 bg-white p-0.5 shrink-0 self-start lg:self-center" role="group" aria-label="Kondisi komponen">
+                                    <button
+                                        type="button"
+                                        @click="p.condition = 'OK'"
+                                        :aria-pressed="(p.condition === 'OK').toString()"
+                                        class="px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer transition"
+                                        :class="p.condition === 'OK' ? 'bg-emerald-600 text-white' : 'text-gray-600 hover:bg-gray-50'"
+                                    >
                                         OK
-                                    </label>
-                                    <label class="px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer transition" :class="p.condition === 'Repair' ? 'bg-amber-600 text-white' : 'text-gray-600 hover:bg-gray-50'">
-                                        <input type="radio" :name="`parts[${pIdx}][condition]`" value="Repair" x-model="p.condition" class="sr-only">
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="p.condition = 'Repair'"
+                                        :aria-pressed="(p.condition === 'Repair').toString()"
+                                        class="px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer transition"
+                                        :class="p.condition === 'Repair' ? 'bg-amber-600 text-white' : 'text-gray-600 hover:bg-gray-50'"
+                                    >
                                         Repair
-                                    </label>
-                                    <label class="px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer transition" :class="p.condition === 'Replace' ? 'bg-red-600 text-white' : 'text-gray-600 hover:bg-gray-50'">
-                                        <input type="radio" :name="`parts[${pIdx}][condition]`" value="Replace" x-model="p.condition" class="sr-only">
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="p.condition = 'Replace'"
+                                        :aria-pressed="(p.condition === 'Replace').toString()"
+                                        class="px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer transition"
+                                        :class="p.condition === 'Replace' ? 'bg-red-600 text-white' : 'text-gray-600 hover:bg-gray-50'"
+                                    >
                                         Replace
-                                    </label>
+                                    </button>
                                 </div>
                             </div>
 
@@ -771,14 +803,23 @@
                 moldParts: [],
                 submitting: false,
                 photoPreview: null,
-                checkpoints: (config.defaultCheckpoints || []).map(cp => ({
-                    uid: uidCounter++,
-                    area: cp.area,
-                    item: cp.item,
-                    standard: cp.standard || '',
-                    result: 'OK',
-                    note: ''
-                })),
+                checkpoints: (Array.isArray(config.defaultCheckpoints) && config.defaultCheckpoints.length > 0)
+                    ? config.defaultCheckpoints.map(cp => ({
+                        uid: uidCounter++,
+                        area: cp.area || '',
+                        item: cp.item || '',
+                        standard: cp.standard || '',
+                        result: cp.result || 'OK',
+                        note: cp.note || ''
+                    }))
+                    : [{
+                        uid: uidCounter++,
+                        area: '',
+                        item: '',
+                        standard: '',
+                        result: 'OK',
+                        note: ''
+                    }],
 
                 get selectedMold() {
                     if (!this.selectedMoldId) return null;
@@ -1084,7 +1125,7 @@
                 addCheckpoint() {
                     this.checkpoints.push({
                         uid: uidCounter++,
-                        area: 'Pemeriksaan Tambahan',
+                        area: '',
                         item: '',
                         standard: '',
                         result: 'OK',

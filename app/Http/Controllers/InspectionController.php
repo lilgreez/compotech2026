@@ -52,14 +52,7 @@ class InspectionController extends Controller
         $tindakanOptions = ($dictionary->get('tindakan') ?? collect())->pluck('name')->values()->all();
         $alasanOptions = ($dictionary->get('alasan') ?? collect())->pluck('name')->values()->all();
 
-        $defaultCheckpoints = [
-            ['area' => 'Cavity & Core', 'item' => 'Kebersihan permukaan cavity & core (bebas kerak/soldering)', 'standard' => 'Bersih, tidak ada goresan/korosi'],
-            ['area' => 'Parting Line', 'item' => 'Kerapatan parting line & kondisi gas vent', 'standard' => 'Rapat, tidak ada flash & gas vent lancar'],
-            ['area' => 'Cooling System', 'item' => 'Saluran cooling, naple & seal o-ring', 'standard' => 'Tidak bocor, aliran air lancar'],
-            ['area' => 'Ejector System', 'item' => 'Gerakan pin ejector & pegas pengembali (spring)', 'standard' => 'Lancar, tidak macet/bengkok'],
-            ['area' => 'Guide & Slider', 'item' => 'Guide pin, bushing, angular pin & slider/lifter', 'standard' => 'Pelumasan cukup, tidak kocak/aus'],
-            ['area' => 'Clamping & Safety', 'item' => 'Kekencangan baut clamping, locating ring & safety mold', 'standard' => 'Kencang, posisi presisi, aman beroperasi'],
-        ];
+        $defaultCheckpoints = [];
 
         return view('inspection-monitor.create', compact(
             'molds',
