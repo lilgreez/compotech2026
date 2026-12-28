@@ -283,18 +283,18 @@
                                                 aria-label="Pilih bulan"
                                                 class="h-7 pl-2 pr-6 py-0 text-xs font-semibold text-gray-800 bg-white border border-gray-200 rounded-lg focus:ring-blue-500 focus:border-blue-600 cursor-pointer"
                                             >
-                                                <template x-for="(mName, mIdx) in monthNames" :key="mIdx">
-                                                    <option :value="mIdx" x-text="mName"></option>
-                                                </template>
+                                                @foreach(['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'] as $mIdx => $mName)
+                                                    <option value="{{ $mIdx }}">{{ $mName }}</option>
+                                                @endforeach
                                             </select>
                                             <select
                                                 x-model.number="calYear"
                                                 aria-label="Pilih tahun"
                                                 class="h-7 pl-2 pr-6 py-0 text-xs font-semibold font-mono tabular-nums text-gray-800 bg-white border border-gray-200 rounded-lg focus:ring-blue-500 focus:border-blue-600 cursor-pointer"
                                             >
-                                                <template x-for="yr in yearOptions" :key="yr">
-                                                    <option :value="yr" x-text="yr"></option>
-                                                </template>
+                                                @for($yr = (int) date('Y') - 5; $yr <= (int) date('Y') + 2; $yr++)
+                                                    <option value="{{ $yr }}">{{ $yr }}</option>
+                                                @endfor
                                             </select>
                                         </div>
 
@@ -352,9 +352,9 @@
                                                     aria-label="Pilih jam"
                                                     class="w-full h-8 px-1.5 text-xs font-mono font-semibold tabular-nums text-gray-800 bg-white border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-600 cursor-pointer"
                                                 >
-                                                    <template x-for="h in hoursList" :key="h">
-                                                        <option :value="h" x-text="pad2(h)"></option>
-                                                    </template>
+                                                    @for($h = 0; $h < 24; $h++)
+                                                        <option value="{{ $h }}">{{ str_pad((string) $h, 2, '0', STR_PAD_LEFT) }}</option>
+                                                    @endfor
                                                 </select>
                                             </div>
                                             <div>
@@ -365,25 +365,10 @@
                                                     aria-label="Pilih menit"
                                                     class="w-full h-8 px-1.5 text-xs font-mono font-semibold tabular-nums text-gray-800 bg-white border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-600 cursor-pointer"
                                                 >
-                                                    <template x-for="m in minutesList" :key="m">
-                                                        <option :value="m" x-text="pad2(m)"></option>
-                                                    </template>
+                                                    @for($m = 0; $m < 60; $m++)
+                                                        <option value="{{ $m }}">{{ str_pad((string) $m, 2, '0', STR_PAD_LEFT) }}</option>
+                                                    @endfor
                                                 </select>
-                                            </div>
-                                        </div>
-
-                                        <div class="mt-2.5">
-                                            <div class="text-[10px] font-semibold text-gray-500 mb-1">Menit Cepat</div>
-                                            <div class="grid grid-cols-4 sm:grid-cols-2 gap-1">
-                                                <template x-for="qm in [0, 15, 30, 45]" :key="qm">
-                                                    <button
-                                                        type="button"
-                                                        @click="selectedMinute = qm; ensureDateSelected()"
-                                                        class="py-1 rounded-md text-[11px] font-mono font-semibold border transition cursor-pointer tabular-nums"
-                                                        :class="selectedDate && selectedMinute === qm ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-100'"
-                                                        x-text="`:${pad2(qm)}`"
-                                                    ></button>
-                                                </template>
                                             </div>
                                         </div>
                                     </div>
