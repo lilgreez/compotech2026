@@ -81,19 +81,6 @@ class RepairTicketController extends Controller
             ->paginate($perPage)
             ->withQueryString();
 
-        $molds = MasterDieset::orderByRaw("FIELD(status, 'Active', 'NA')")
-            ->orderBy('kode_mold', 'asc')
-            ->get(['id', 'kode_mold', 'name', 'ownership', 'cavity']);
-
-        $technicians = $this->getAssignableTechnicians();
-        $damageTypes = MasterInspection::where('type', 'kerusakan')
-            ->where('status', 'active')
-            ->orderBy('name', 'asc')
-            ->pluck('name');
-
-        $user = Auth::user();
-        $canSupervise = $user && ($user->hasRole('Admin') || $user->hasRole('Supervisor'));
-
         return view('repair-tickets.index', compact(
             'tickets',
             'search',
@@ -105,8 +92,32 @@ class RepairTicketController extends Controller
             'inProgressTickets',
             'pendingPartTickets',
             'resolvedTickets',
-            'urgentTickets',
+            'urgentTickets'
+        ));
+    }
+
+    public function create(Request $request): View
+    {
+        $selectedDiesetId = (int) $request->query('dieset_id', 0);
+
+        $molds = MasterDieset::withCount('parts')
+            ->orderByRaw("FIELD(status, 'Active', 'NA')")
+            ->orderBy('kode_mold', 'asc')
+            ->orderBy('name', 'asc')
+            ->get(['id', 'kode_mold', 'name', 'ownership', 'cavity', 'status']);
+
+        $technicians = $this->getAssignableTechnicians();
+        $damageTypes = MasterInspection::where('type', 'kerusakan')
+            ->where('status', 'active')
+            ->orderBy('name', 'asc')
+            ->pluck('name');
+
+        $user = Auth::user();
+        $canSupervise = $user && ($user->hasRole('Admin') || $user->hasRole('Supervisor'));
+
+        return view('repair-tickets.create', compact(
             'molds',
+            'selectedDiesetId',
             'technicians',
             'damageTypes',
             'canSupervise'

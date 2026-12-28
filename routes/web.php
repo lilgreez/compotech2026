@@ -105,6 +105,7 @@ Route::middleware(['auth'])->group(function () {
     // =========================================================
     Route::middleware([RoleMiddleware::class . ':Admin,Supervisor,Maintenance,Operator'])->group(function () {
         Route::get('repair-tickets', [RepairTicketController::class, 'index'])->name('repair-tickets.index');
+        Route::get('repair-tickets/create', [RepairTicketController::class, 'create'])->name('repair-tickets.create');
         Route::post('repair-tickets', [RepairTicketController::class, 'store'])->name('repair-tickets.store');
         Route::get('repair-tickets/{id}', [RepairTicketController::class, 'show'])->name('repair-tickets.show');
     });

@@ -1,21 +1,7 @@
 <x-app-layout>
     <x-slot name="title">DAS - Tiket Perbaikan Mold</x-slot>
 
-    <div x-data="{ 
-        showCreateModal: {{ $errors->any() ? 'true' : 'false' }},
-        selectedMoldId: '',
-        damageType: @js(old('damage_type', '')),
-        previewUrl: null,
-        submitting: false,
-        handleFileChange(event) {
-            const file = event.target.files[0];
-            if (file) {
-                this.previewUrl = URL.createObjectURL(file);
-            } else {
-                this.previewUrl = null;
-            }
-        }
-    }">
+    <div>
         <!-- Page Header (Mission Control Aesthetic) -->
         <div class="px-6 py-5 bg-white border-b border-gray-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div class="flex items-center space-x-3.5">
@@ -37,12 +23,12 @@
             </div>
             
             <div class="flex items-center gap-2.5 w-full md:w-auto">
-                <button type="button" @click="showCreateModal = true" class="w-full sm:w-auto px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold flex items-center justify-center hover:bg-blue-700 focus:ring-4 focus:ring-blue-100 transition shadow-sm">
+                <a href="{{ route('repair-tickets.create') }}" class="w-full sm:w-auto px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold flex items-center justify-center hover:bg-blue-700 focus:ring-4 focus:ring-blue-100 transition shadow-sm whitespace-nowrap">
                     <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-                    </svg> 
+                    </svg>
                     Ajukan Tiket Perbaikan
-                </button>
+                </a>
             </div>
         </div>
 
@@ -463,151 +449,6 @@
                         {{ $tickets->links('pagination::tailwind') }}
                     </div>
                 </div>
-            </div>
-        </div>
-
-        <!-- MODAL: AJUKAN TIKET PERBAIKAN -->
-        <div x-show="showCreateModal" 
-             class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-sm p-4" 
-             style="display: none;"
-             x-cloak>
-            <div class="bg-white rounded-xl shadow-2xl w-full max-w-xl overflow-hidden border border-gray-200" 
-                 @click.away="showCreateModal = false">
-                
-                <div class="flex justify-between items-center px-6 py-4 border-b border-gray-200 bg-gray-50">
-                    <div class="flex items-center space-x-2.5">
-                        <div class="p-1.5 bg-blue-100 text-blue-700 rounded-lg">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
-                        </div>
-                        <div>
-                            <h3 class="text-gray-900 font-bold text-sm">Pengajuan Tiket Perbaikan Mold</h3>
-                            <p class="text-[11px] text-gray-500">Laporkan kerusakan mold untuk ditangani oleh tim maintenance</p>
-                        </div>
-                    </div>
-                    <button @click="showCreateModal = false" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                    </button>
-                </div>
-
-                <form action="{{ route('repair-tickets.store') }}" method="POST" enctype="multipart/form-data" @submit="submitting = true" class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
-                    @csrf
-
-                    <!-- Pemeriksa / Pengaju Tiket (Auto User Login) -->
-                    <div class="px-3.5 py-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
-                        <span class="text-gray-500 font-semibold">Pemeriksa / Pengaju Tiket:</span>
-                        <span class="font-bold text-gray-900">{{ auth()->user()->name }} ({{ auth()->user()->role_name }})</span>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <div>
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Pilih Mold Bermasalah <span class="text-red-500">*</span></label>
-                            <select name="dieset_id" required class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500 font-medium">
-                                <option value="">-- Pilih Mold --</option>
-                                @foreach($molds as $mold)
-                                    <option value="{{ $mold->id }}" {{ old('dieset_id') == $mold->id ? 'selected' : '' }}>
-                                        [{{ $mold->kode_mold ?: 'NO-CODE' }}] {{ $mold->name }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Jenis Kerusakan <span class="text-red-500">*</span></label>
-                            <select name="damage_type" x-model="damageType" required class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500 font-medium">
-                                <option value="">-- Pilih Jenis Kerusakan --</option>
-                                @foreach($damageTypes as $dt)
-                                    <option value="{{ $dt }}">{{ $dt }}</option>
-                                @endforeach
-                                <option value="__custom__">Lainnya (Ketik Manual)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div x-show="damageType === '__custom__'" x-cloak style="display: none;">
-                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Ketik Jenis Kerusakan Lainnya <span class="text-red-500">*</span></label>
-                        <input type="text" name="damage_type_custom" value="{{ old('damage_type_custom') }}" :required="damageType === '__custom__'" placeholder="Contoh: Keretakan pada core insert..." class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Tingkat Urgensi Kerusakan <span class="text-red-500">*</span></label>
-                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                            <label class="cursor-pointer border border-gray-200 rounded-lg p-2.5 hover:bg-slate-50 flex flex-col items-center text-center transition">
-                                <input type="radio" name="priority" value="Low" class="text-blue-600 focus:ring-blue-500 mb-1">
-                                <span class="text-xs font-bold text-slate-700">Low</span>
-                                <span class="text-[10px] text-gray-400">Dapat dijadwalkan</span>
-                            </label>
-                            <label class="cursor-pointer border border-blue-200 bg-blue-50/40 rounded-lg p-2.5 hover:bg-blue-50 flex flex-col items-center text-center transition">
-                                <input type="radio" name="priority" value="Medium" checked class="text-blue-600 focus:ring-blue-500 mb-1">
-                                <span class="text-xs font-bold text-blue-700">Medium</span>
-                                <span class="text-[10px] text-gray-500">Standar shift</span>
-                            </label>
-                            <label class="cursor-pointer border border-amber-200 rounded-lg p-2.5 hover:bg-amber-50/50 flex flex-col items-center text-center transition">
-                                <input type="radio" name="priority" value="High" class="text-amber-600 focus:ring-amber-500 mb-1">
-                                <span class="text-xs font-bold text-amber-700">High</span>
-                                <span class="text-[10px] text-amber-600">Perlu segera</span>
-                            </label>
-                            <label class="cursor-pointer border border-rose-200 rounded-lg p-2.5 hover:bg-rose-50/50 flex flex-col items-center text-center transition">
-                                <input type="radio" name="priority" value="Urgent" class="text-rose-600 focus:ring-rose-500 mb-1">
-                                <span class="text-xs font-bold text-rose-700">Urgent</span>
-                                <span class="text-[10px] text-rose-600">Mesin stop / kritis</span>
-                            </label>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <div>
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Estimasi / Target Waktu Selesai</label>
-                            <input type="datetime-local" name="target_completion_at" value="{{ old('target_completion_at') }}" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 tabular-nums focus:ring-blue-500 focus:border-blue-500">
-                            <p class="text-[10px] text-gray-400 mt-1">Opsional saat pengajuan, dapat ditetapkan oleh Supervisi.</p>
-                        </div>
-
-                        @if($canSupervise)
-                            <div>
-                                <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Tugaskan ke Teknisi (Supervisi)</label>
-                                <select name="technician_user_id" class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500 font-medium">
-                                    <option value="">-- Tentukan Nanti (Antrian Open) --</option>
-                                    @foreach($technicians as $tech)
-                                        <option value="{{ $tech->id }}" {{ old('technician_user_id') == $tech->id ? 'selected' : '' }}>
-                                            {{ $tech->name }} ({{ $tech->role_name }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        @else
-                            <div class="p-3 rounded-lg bg-blue-50/70 border border-blue-100 text-[11px] text-blue-800 flex items-center">
-                                Penugasan teknisi &amp; urutan prioritas akhir akan diatur oleh Supervisi setelah tiket masuk antrian.
-                            </div>
-                        @endif
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Deskripsi Gejala / Detail Kerusakan <span class="text-red-500">*</span></label>
-                        <textarea name="issue_description" required rows="3" placeholder="Jelaskan secara spesifik kerusakan, komponen yang patah/aus, posisi cavity, dan kondisi mesin..." class="w-full border-gray-300 rounded-lg text-xs py-2 px-3 focus:ring-blue-500 focus:border-blue-500 placeholder:text-gray-400">{{ old('issue_description') }}</textarea>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Upload Foto Bukti Kerusakan</label>
-                        <input type="file" name="evidence_photo" accept="image/*" @change="handleFileChange" class="w-full text-xs text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
-                        <p class="text-[10px] text-gray-400 mt-1">Format: JPG, PNG, WEBP. Maksimal ukuran 3MB.</p>
-                        
-                        <template x-if="previewUrl">
-                            <div class="mt-2.5 p-2 bg-gray-50 rounded-lg border border-gray-200 inline-block">
-                                <p class="text-[10px] font-semibold text-gray-500 mb-1">Preview Foto Bukti:</p>
-                                <img :src="previewUrl" class="h-28 w-auto rounded object-cover border border-gray-300">
-                            </div>
-                        </template>
-                    </div>
-
-                    <div class="flex justify-end space-x-2.5 pt-4 border-t border-gray-100">
-                        <button type="button" @click="showCreateModal = false" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition cursor-pointer">
-                            Batal
-                        </button>
-                        <button type="submit" :disabled="submitting" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                            <span x-text="submitting ? 'Mengirim...' : 'Kirim Tiket Perbaikan'"></span>
-                        </button>
-                    </div>
-                </form>
             </div>
         </div>
     </div>
