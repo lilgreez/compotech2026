@@ -77,7 +77,7 @@
             x-show="lowStockTotal > 0"
             x-cloak
             style="display: none;"
-            class="bg-white rounded-xl border border-red-200 border-l-4 border-l-red-600 px-5 py-4 shadow-sm"
+            class="bg-white rounded-xl border border-red-200 px-5 py-4 shadow-sm"
         >
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div class="flex items-start gap-3.5 min-w-0">
