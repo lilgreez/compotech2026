@@ -4,6 +4,7 @@
         showEditModal: false,
         showDeleteModal: false,
         showImportModal: false,
+        isUploading: false,
         showMoldsModal: false,
         moldsModalData: { part_code: '', name: '', current_stock: 0, min_stock: 2, mold_count: 0, total_slots: 0, molds: [] },
         formData: { id: '', code: '', name: '', desc: '', stock: 0, min_stock: 2, max_shoot: 3000000, notes: '', mold_count: 0, total_slots: 0 },
@@ -71,9 +72,9 @@
                 </div>
                 
                 <div class="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto justify-start sm:justify-end shrink-0 flex-nowrap overflow-x-auto pb-1 sm:pb-0">
-                    <button type="button" @click="showImportModal = true" class="h-9 px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-2 shadow-2xs hover:border-slate-400 focus:ring-4 focus:ring-slate-100 transition-all cursor-pointer whitespace-nowrap shrink-0">
+                    <button type="button" @click="isUploading = false; showImportModal = true" class="h-9 px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-2 hover:border-slate-400 focus:ring-4 focus:ring-slate-100 transition-all cursor-pointer whitespace-nowrap shrink-0">
                         <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
-                        <span>Upload Excel</span>
+                        <span>Upload Excel / CSV</span>
                     </button>
 
                     <form action="{{ route('master-parts.sync') }}" method="POST" class="m-0 p-0 flex shrink-0">
@@ -654,52 +655,58 @@
         </div>
 
         <!-- ======================================================== -->
-        <!-- MODAL 4: UPLOAD EXCEL DATA                               -->
+        <!-- MODAL 4: UPLOAD EXCEL / CSV DATA                         -->
         <!-- ======================================================== -->
-        <div x-show="showImportModal" 
-             class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-sm p-4" 
+        <div x-show="showImportModal"
+             class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-4"
              style="display: none;"
-             x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" 
-             x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
              x-cloak>
-            <div class="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden transform transition-all" 
-                 @click.away="showImportModal = false">
-                
-                <div class="flex justify-between items-center px-6 py-4 border-b border-gray-200 bg-gray-50">
-                    <h3 class="text-gray-900 font-bold text-lg flex items-center">
-                        <svg class="w-5 h-5 mr-2 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
-                        Upload & Import Berkas Excel
-                    </h3>
-                    <button @click="showImportModal = false" class="text-gray-400 hover:text-gray-600 hover:bg-gray-100 p-1.5 rounded-lg transition-colors">
+            <div class="bg-white rounded-xl shadow-lg w-full max-w-lg overflow-hidden border border-gray-200"
+                 @click.away="if(!isUploading) showImportModal = false">
+
+                <div class="flex justify-between items-center px-6 py-4 border-b border-gray-200 bg-slate-50">
+                    <div>
+                        <h3 class="text-gray-900 font-bold text-base">Upload Data Master Parts (Excel / CSV)</h3>
+                        <p class="text-xs text-gray-500 mt-0.5">Mendukung template standar maupun format Excel Stock Spare Part (Master)</p>
+                    </div>
+                    <button type="button" @click="if(!isUploading) showImportModal = false" aria-label="Tutup modal" class="text-gray-400 hover:text-gray-600 hover:bg-gray-100 p-1.5 rounded-lg transition-colors cursor-pointer">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>
                 </div>
 
-                <form action="{{ route('master-parts.import-excel') }}" method="POST" enctype="multipart/form-data" class="p-6">
+                <form action="{{ route('master-parts.import-excel') }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-4" @submit="isUploading = true">
                     @csrf
-                    
-                    <div class="mb-4 bg-blue-50 border border-blue-200 rounded-lg p-3.5 text-xs text-blue-800">
-                        <div class="font-bold flex items-center mb-1 text-blue-900">
-                            <svg class="w-4 h-4 mr-1.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                            Format Berkas Yang Didukung
+
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-3.5 text-xs text-blue-900 space-y-2">
+                        <div class="font-bold">Format Kolom yang Didukung:</div>
+                        <p class="leading-relaxed">
+                            Kolom wajib: <strong>Item No. / Part Code</strong>. Kolom opsional: <em>Nama Part, Description, Cumulative Qty (Stok), Min. Stock (Batas Kritis), Max Shoot, Notes</em>. Jika Item No. sudah ada, stok &amp; data akan diperbarui otomatis.
+                        </p>
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <a href="{{ route('master-parts.template', ['format' => 'xlsx']) }}" class="px-2.5 py-1.5 bg-white hover:bg-blue-100 text-blue-700 border border-blue-300 rounded-md font-semibold inline-flex items-center gap-1 transition">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                Template Excel (.xlsx)
+                            </a>
+                            <a href="{{ route('master-parts.template', ['format' => 'csv']) }}" class="px-2.5 py-1.5 bg-white hover:bg-blue-100 text-blue-700 border border-blue-300 rounded-md font-semibold inline-flex items-center gap-1 transition">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                Template CSV (.csv)
+                            </a>
                         </div>
-                        <p class="leading-relaxed">Sesuai format Excel <span class="font-semibold">Stock Spare Part (Master)</span>: Kolom 1 (No), Kolom 2 (Item No.), Kolom 3 (Description), Kolom 4 (Cumulative Qty).</p>
                     </div>
 
-                    <div class="mb-5">
-                        <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">Pilih File Excel (.xlsx, .xls, .csv)</label>
-                        <div class="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:border-blue-400 transition bg-gray-50/50">
-                            <svg class="mx-auto h-10 w-10 text-gray-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                            <input type="file" name="excel_file" id="excel_file" required accept=".xlsx,.xls,.csv" class="block w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
-                            <p class="text-[11px] text-gray-400 mt-2">Maksimal ukuran file: 20MB</p>
+                    <div>
+                        <label for="excel_file" class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">Pilih Berkas (.xlsx, .xls, .csv) <span class="text-red-500">*</span></label>
+                        <div class="border-2 border-dashed border-gray-300 rounded-xl p-5 text-center hover:border-blue-400 transition bg-gray-50">
+                            <input type="file" name="excel_file" id="excel_file" required accept=".xlsx,.xls,.csv" class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                            <p class="text-[11px] text-gray-400 mt-2">Maksimal ukuran file: 20 MB. CSV pemisah koma (,) maupun titik koma (;) didukung otomatis.</p>
                         </div>
                     </div>
 
-                    <div class="flex justify-end space-x-3 pt-3 border-t border-gray-100">
-                        <button type="button" @click="showImportModal = false" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 focus:ring-4 focus:ring-gray-100 transition shadow-sm">Batal</button>
-                        <button type="submit" class="px-5 py-2 bg-emerald-600 text-white rounded-lg text-sm font-bold flex items-center hover:bg-emerald-700 focus:ring-4 focus:ring-emerald-200 transition shadow-sm">
-                            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
-                            Mulai Import
+                    <div class="flex justify-end space-x-2.5 pt-3 border-t border-gray-100">
+                        <button type="button" @click="showImportModal = false" :disabled="isUploading" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">Batal</button>
+                        <button type="submit" :disabled="isUploading" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 hover:bg-blue-700 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
+                            <svg x-show="!isUploading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                            <span x-text="isUploading ? 'Memproses Upload...' : 'Mulai Import'"></span>
                         </button>
                     </div>
                 </form>

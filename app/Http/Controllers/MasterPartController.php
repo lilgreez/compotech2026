@@ -3,10 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\MasterPart;
+use App\Services\SpreadsheetReader;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Storage;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class MasterPartController extends Controller
 {
@@ -205,57 +206,142 @@ class MasterPartController extends Controller
         return back()->with('success', 'Data Master Part berhasil dihapus!');
     }
 
+    public function downloadTemplate(string $format = 'xlsx')
+    {
+        $headers = [
+            'Item No.',
+            'Nama Part',
+            'Description',
+            'Cumulative Qty',
+            'Min. Stock',
+            'Max Shoot',
+            'Notes',
+        ];
+
+        $samples = [
+            ['AM01.0001.99', 'Neeple Contoh 1/4"', 'Neeple Cooling Brass 1/4 inch', 10, 4, 3000000, 'Contoh baris data import'],
+            ['SP01.0099.00', 'Spring CSL Contoh', 'Spring CSL Ø 12 x 40', 5, 2, 3000000, 'Stok cadangan moldshop'],
+        ];
+
+        return SpreadsheetReader::downloadTemplate('Template_Master_Parts_IFU', $headers, $samples, $format);
+    }
+
     public function importExcel(Request $request)
     {
         $request->validate([
-            'excel_file' => 'required|file|mimes:xlsx,xls,csv|max:20480',
+            'excel_file' => 'required|file|mimes:xlsx,xls,csv,txt|max:20480',
         ]);
 
-        $file = $request->file('excel_file');
-        
         try {
-            $spreadsheet = IOFactory::load($file->getRealPath());
-            $worksheet = $spreadsheet->getActiveSheet();
-            $rows = $worksheet->toArray();
+            $rows = SpreadsheetReader::readRows($request->file('excel_file'));
+            if (empty($rows)) {
+                return back()->withErrors(['excel_file' => 'File kosong atau tidak memiliki baris data.']);
+            }
+
+            $aliasMap = [
+                'part_code' => ['item no', 'part code', 'part_code', 'kode part', 'kode', 'item code'],
+                'name' => ['nama part', 'part name', 'name', 'nama'],
+                'description' => ['description', 'deskripsi', 'desc', 'spesifikasi'],
+                'current_stock' => ['cumulative qty', 'cumulative stock', 'current stock', 'current_stock', 'stock', 'stok', 'qty'],
+                'min_stock' => ['min stock', 'min_stock', 'minimal stok', 'min stok', 'batas kritis', 'stok kritis'],
+                'max_shoot' => ['max shoot', 'max_shoot'],
+                'item_notes' => ['notes', 'item notes', 'item_notes', 'keterangan', 'catatan'],
+            ];
+
+            $detected = SpreadsheetReader::detectHeaderRow($rows, $aliasMap, 2, 15);
+            if ($detected && isset($detected['columns']['part_code'])) {
+                $cols = $detected['columns'];
+                $dataRows = array_slice($rows, $detected['row_index'] + 1);
+            } else {
+                // Fallback ke format lama Excel Stock Spare Part (Master): [1]=Item No, [2]=Description, [3]=Cumulative Qty
+                $cols = [
+                    'part_code' => 1,
+                    'description' => 2,
+                    'current_stock' => 3,
+                ];
+                $dataRows = array_slice($rows, 1);
+            }
 
             $imported = 0;
             $updated = 0;
+            $skipped = 0;
 
-            foreach (array_slice($rows, 1) as $row) {
-                $itemNo = isset($row[1]) ? trim((string)$row[1]) : '';
-                $desc = isset($row[2]) ? trim((string)$row[2]) : '';
-                $qty = isset($row[3]) && is_numeric($row[3]) ? (int)round($row[3]) : 0;
+            DB::transaction(function () use ($dataRows, $cols, &$imported, &$updated, &$skipped) {
+                foreach ($dataRows as $row) {
+                    $itemNo = SpreadsheetReader::cell($row, $cols['part_code'] ?? null);
+                    if ($itemNo === null) {
+                        $skipped++;
+                        continue;
+                    }
 
-                if (empty($itemNo)) {
-                    continue;
+                    $rawName = SpreadsheetReader::cell($row, $cols['name'] ?? null);
+                    $rawDesc = SpreadsheetReader::cell($row, $cols['description'] ?? null);
+                    $name = $rawName ?? $rawDesc ?? $itemNo;
+                    $desc = $rawDesc ?? $rawName ?? $itemNo;
+
+                    $rawQty = SpreadsheetReader::cell($row, $cols['current_stock'] ?? null);
+                    $qty = ($rawQty !== null && is_numeric(str_replace(',', '', $rawQty)))
+                        ? max(0, (int) round((float) str_replace(',', '', $rawQty)))
+                        : 0;
+
+                    $rawMin = SpreadsheetReader::cell($row, $cols['min_stock'] ?? null);
+                    $minStock = ($rawMin !== null && is_numeric(str_replace(',', '', $rawMin)))
+                        ? max(0, (int) round((float) str_replace(',', '', $rawMin)))
+                        : null;
+
+                    $rawMaxShoot = SpreadsheetReader::cell($row, $cols['max_shoot'] ?? null);
+                    $maxShoot = ($rawMaxShoot !== null && is_numeric(str_replace(',', '', $rawMaxShoot)))
+                        ? max(0, (int) round((float) str_replace(',', '', $rawMaxShoot)))
+                        : null;
+
+                    $notes = SpreadsheetReader::cell($row, $cols['item_notes'] ?? null);
+
+                    $part = MasterPart::whereNull('dieset_id')->where('part_code', $itemNo)->first();
+                    if ($part) {
+                        $effectiveMin = $minStock ?? (int) ($part->min_stock ?? 2);
+                        $updatePayload = [
+                            'name' => $name,
+                            'description' => $desc,
+                            'current_stock' => $qty,
+                        ];
+                        if ($minStock !== null) {
+                            $updatePayload['min_stock'] = $minStock;
+                        }
+                        if ($maxShoot !== null) {
+                            $updatePayload['max_shoot'] = $maxShoot;
+                        }
+                        if ($notes !== null) {
+                            $updatePayload['item_notes'] = $notes;
+                        }
+                        if ($qty > $effectiveMin) {
+                            $updatePayload['is_ordered'] = false;
+                            $updatePayload['ordered_at'] = null;
+                            $updatePayload['ordered_by'] = null;
+                            $updatePayload['order_note'] = null;
+                        }
+                        $part->update($updatePayload);
+                        $updated++;
+                    } else {
+                        MasterPart::create([
+                            'part_code' => $itemNo,
+                            'name' => $name,
+                            'description' => $desc,
+                            'current_stock' => $qty,
+                            'min_stock' => $minStock ?? 2,
+                            'max_shoot' => $maxShoot ?? 3000000,
+                            'actual_shoot' => 0,
+                            'item_notes' => $notes,
+                            'dieset_id' => null,
+                            'status' => 'active',
+                        ]);
+                        $imported++;
+                    }
                 }
+            });
 
-                $part = MasterPart::whereNull('dieset_id')->where('part_code', $itemNo)->first();
-                if ($part) {
-                    $part->update([
-                        'name' => $desc ?: $itemNo,
-                        'description' => $desc,
-                        'current_stock' => $qty,
-                    ]);
-                    $updated++;
-                } else {
-                    MasterPart::create([
-                        'part_code' => $itemNo,
-                        'name' => $desc ?: $itemNo,
-                        'description' => $desc,
-                        'current_stock' => $qty,
-                        'max_shoot' => 3000000,
-                        'actual_shoot' => 0,
-                        'dieset_id' => null,
-                        'status' => 'active',
-                    ]);
-                    $imported++;
-                }
-            }
-
-            return back()->with('success', "Import data Excel berhasil! {$imported} part baru ditambahkan, {$updated} part diperbarui.");
-        } catch (\Exception $e) {
-            return back()->withErrors(['excel_file' => 'Gagal membaca berkas Excel: ' . $e->getMessage()]);
+            return back()->with('success', "Import Master Parts selesai! {$imported} part baru ditambahkan, {$updated} part diperbarui" . ($skipped > 0 ? ", {$skipped} baris kosong dilewati." : '.'));
+        } catch (\Throwable $e) {
+            return back()->withErrors(['excel_file' => 'Gagal membaca berkas Excel/CSV: ' . $e->getMessage()]);
         }
     }
 

@@ -121,6 +121,8 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware([RoleMiddleware::class . ':Admin'])->group(function () {
         
         // --- Master Mold ---
+        Route::post('/master-diesets/import', [MasterDiesetController::class, 'importExcel'])->name('master-diesets.import');
+        Route::get('/master-diesets/template/{format?}', [MasterDiesetController::class, 'downloadTemplate'])->name('master-diesets.template');
         Route::resource('master-molds', MasterDiesetController::class, ['names' => 'master-diesets']);
         Route::resource('master-diesets', MasterDiesetController::class);
         Route::post('/master-diesets/{id}/generate-parts', [MasterDiesetController::class, 'storeGeneratedParts'])->name('master-diesets.generate-parts');
@@ -130,9 +132,12 @@ Route::middleware(['auth'])->group(function () {
         // --- Master Parts ---
         Route::post('/master-parts/sync-wings', [MasterPartController::class, 'syncWings'])->name('master-parts.sync');
         Route::post('/master-parts/import-excel', [MasterPartController::class, 'importExcel'])->name('master-parts.import-excel');
-        Route::resource('master-parts', MasterPartController::class); 
+        Route::get('/master-parts/template/{format?}', [MasterPartController::class, 'downloadTemplate'])->name('master-parts.template');
+        Route::resource('master-parts', MasterPartController::class);
 
         // --- Master Inspections & Logs ---
+        Route::post('/master-inspections/import', [MasterInspectionController::class, 'importExcel'])->name('master-inspections.import');
+        Route::get('/master-inspections/template/{format?}', [MasterInspectionController::class, 'downloadTemplate'])->name('master-inspections.template');
         Route::resource('master-inspections', MasterInspectionController::class); 
         Route::resource('audit-logs', AuditLogController::class)->only(['index', 'show']);
 

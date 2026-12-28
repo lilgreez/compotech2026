@@ -4,6 +4,8 @@
         showEditModal: false,
         showDeleteModal: false,
         showPartsModal: false,
+        showImportModal: false,
+        isUploading: false,
         activeTab: 'identitas',
         editTab: 'identitas',
         partsModalData: { id: '', kode_mold: '', name: '', parts: [] },
@@ -53,7 +55,7 @@
             this.partsModalData = payload;
             this.showPartsModal = true;
         }
-    }" @keydown.escape.window="showAddModal = false; showEditModal = false; showDeleteModal = false; showPartsModal = false">
+    }" @keydown.escape.window="showAddModal = false; showEditModal = false; showDeleteModal = false; showPartsModal = false; showImportModal = false">
     
         <!-- Mission Control Header -->
         <div class="px-6 py-5 bg-white border-b border-slate-200">
@@ -78,8 +80,12 @@
                 </div>
                 
                 <div class="flex items-center gap-2.5 w-full sm:w-auto shrink-0 justify-start sm:justify-end">
-                    <button @click="activeTab = 'identitas'; showAddModal = true" class="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 shadow-xs transition-all focus:ring-4 focus:ring-blue-100 cursor-pointer whitespace-nowrap shrink-0">
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg> 
+                    <button type="button" @click="isUploading = false; showImportModal = true" class="h-9 px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-2 hover:border-slate-400 focus:ring-4 focus:ring-slate-100 transition-all cursor-pointer whitespace-nowrap shrink-0">
+                        <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                        <span>Upload Excel / CSV</span>
+                    </button>
+                    <button type="button" @click="activeTab = 'identitas'; showAddModal = true" class="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 transition-all focus:ring-4 focus:ring-blue-100 cursor-pointer whitespace-nowrap shrink-0">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                         <span>Tambah Mold Baru</span>
                     </button>
                 </div>
@@ -1063,6 +1069,64 @@
                         </a>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- MODAL UPLOAD EXCEL / CSV MASTER MOLD -->
+        <!-- =================================================================== -->
+        <div x-show="showImportModal"
+             class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-4"
+             style="display: none;"
+             x-cloak>
+            <div class="bg-white rounded-xl shadow-lg w-full max-w-lg overflow-hidden border border-gray-200"
+                 @click.away="if(!isUploading) showImportModal = false">
+                <div class="flex justify-between items-center px-6 py-4 border-b border-gray-200 bg-slate-50">
+                    <div>
+                        <h3 class="text-gray-900 font-bold text-base">Upload Data Master Mold (Excel / CSV)</h3>
+                        <p class="text-xs text-gray-500 mt-0.5">Mendukung file template standar maupun Excel Database Mold MS</p>
+                    </div>
+                    <button type="button" @click="if(!isUploading) showImportModal = false" aria-label="Tutup modal" class="text-gray-400 hover:text-gray-600 p-1.5 rounded-lg hover:bg-gray-100 transition cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                <form action="{{ route('master-diesets.import') }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-4" @submit="isUploading = true">
+                    @csrf
+
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-3.5 text-xs text-blue-900 space-y-2">
+                        <div class="font-bold">Format Kolom yang Didukung:</div>
+                        <p class="leading-relaxed">
+                            Header otomatis dikenali dari baris 1 sampai 15. Kolom wajib: <strong>Nama Mold</strong>. Kolom opsional: <em>Kode Mold, Cavity, Status (Active/NA), Ownership, Type Cavity, Thn Mold, Bulan/Tahun Terakhir Digunakan, Dimensi Mold, Type Cooling/Gate/Mold</em>, dll. Data dengan Kode Mold / Nama sama akan otomatis diperbarui.
+                        </p>
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <a href="{{ route('master-diesets.template', ['format' => 'xlsx']) }}" class="px-2.5 py-1.5 bg-white hover:bg-blue-100 text-blue-700 border border-blue-300 rounded-md font-semibold inline-flex items-center gap-1 transition">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                Template Excel (.xlsx)
+                            </a>
+                            <a href="{{ route('master-diesets.template', ['format' => 'csv']) }}" class="px-2.5 py-1.5 bg-white hover:bg-blue-100 text-blue-700 border border-blue-300 rounded-md font-semibold inline-flex items-center gap-1 transition">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                Template CSV (.csv)
+                            </a>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="mold_excel_file" class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">Pilih Berkas (.xlsx, .xls, .csv) <span class="text-red-500">*</span></label>
+                        <div class="border-2 border-dashed border-gray-300 rounded-xl p-5 text-center hover:border-blue-400 transition bg-gray-50">
+                            <input type="file" name="excel_file" id="mold_excel_file" required accept=".xlsx,.xls,.csv" class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                            <p class="text-[11px] text-gray-400 mt-2">Maksimal ukuran file: 20 MB. CSV pemisah koma (,) maupun titik koma (;) didukung otomatis.</p>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end space-x-2.5 pt-3 border-t border-gray-100">
+                        <button type="button" @click="showImportModal = false" :disabled="isUploading" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">Batal</button>
+                        <button type="submit" :disabled="isUploading" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 hover:bg-blue-700 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
+                            <svg x-show="!isUploading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                            <span x-text="isUploading ? 'Memproses Upload...' : 'Mulai Import'"></span>
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\MasterDieset;
 use App\Models\MasterPart;
+use App\Services\SpreadsheetReader;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -306,5 +307,246 @@ class MasterDiesetController extends Controller
         $part = MasterPart::where('dieset_id', $dieset_id)->findOrFail($part_id);
         $part->delete();
         return back()->with('success', 'Data Part berhasil dihapus!');
+    }
+
+    public function downloadTemplate(string $format = 'xlsx')
+    {
+        $headers = [
+            'Kode Mold',
+            'Nama Mold',
+            'Cavity',
+            'Status',
+            'Ownership',
+            'Type Cavity',
+            'Thn Mold',
+            'Bulan Terakhir Digunakan',
+            'Tahun Terakhir Digunakan',
+            'Dimensi Mold',
+            'Diameter Lokating Ring',
+            'Type Cooling',
+            'Type Eject',
+            'Type Gate',
+            'Type Mold',
+            'Ukuran Naple Cooling',
+            'Qty Naple',
+            'Naple STD / Long',
+            'Jumlah Cavity STD',
+            'Jumlah Piston Slider',
+            'Jumlah Gasvent',
+            'Safety Mold',
+            'Qty Temp Controller HR',
+            'Total Shoot',
+            'Product Code',
+            'Keterangan',
+        ];
+
+        $samples = [
+            [
+                'M001.01.2026',
+                'Mold Contoh Cap Cover',
+                '8',
+                'Active',
+                'PT. Ina Forma Ultima',
+                'Single',
+                '2026',
+                '12',
+                '2026',
+                '250 x 300 x 270',
+                '100',
+                'Chiller',
+                'STD',
+                'Side Gate',
+                'Two Plate',
+                '1/4',
+                '8',
+                'STD',
+                '8',
+                '-',
+                '4',
+                'Limit Switch',
+                'HR 4 Zone',
+                '0',
+                'PRD-001',
+                'Contoh baris data import',
+            ],
+        ];
+
+        return SpreadsheetReader::downloadTemplate('Template_Master_Mold_IFU', $headers, $samples, $format);
+    }
+
+    public function importExcel(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'excel_file' => 'required|file|mimes:xlsx,xls,csv,txt|max:20480',
+        ]);
+
+        try {
+            $rows = SpreadsheetReader::readRows($request->file('excel_file'));
+            if (empty($rows)) {
+                return back()->withErrors(['excel_file' => 'File kosong atau tidak memiliki baris data.']);
+            }
+
+            $aliasMap = [
+                'kode_mold' => ['kode mold', 'kode_mold', 'code', 'mold code'],
+                'name' => ['nama mold', 'nama mold new', 'name', 'mold name', 'dieset name'],
+                'cavity' => ['cavity'],
+                'status' => ['status', 'status mold'],
+                'ownership' => ['ownership', 'customer', 'pemilik'],
+                'type_cavity' => ['type cavity', 'type_cavity', 'tipe cavity'],
+                'production_year' => ['thn mold', 'tahun mold', 'tahun dibuat', 'production year', 'production_year'],
+                'last_used_month' => ['bulan terakhir digunakan', 'last used month', 'last_used_month', 'bln terakhir'],
+                'last_used_year' => ['tahun terakhir digunakan', 'last used year', 'last_used_year', 'thn terakhir'],
+                'dimensi_mold' => ['dimensi mold', 'dimensi_mold', 'dimensi'],
+                'diameter_lokating_ring' => ['diameter lokating ring', 'diameter_lokating_ring', 'lokating ring'],
+                'type_cooling' => ['type cooling', 'type_cooling', 'cooling'],
+                'type_eject' => ['type eject', 'type_eject', 'eject'],
+                'type_gate' => ['type gate', 'type_gate', 'gate'],
+                'type_mold' => ['type mold', 'type_mold'],
+                'ukuran_naple' => ['ukuran naple cooling', 'ukuran naple', 'ukuran_naple'],
+                'qty_naple' => ['qty naple', 'qty_naple'],
+                'naple_std_long' => ['naple std long', 'naple_std_long'],
+                'jumlah_cavity_std' => ['jumlah cavity std', 'jumlah_cavity_std', 'cavity std'],
+                'jumlah_piston_slider' => ['jumlah piston slider', 'jumlah_piston_slider', 'piston slider'],
+                'jumlah_gasvent' => ['jumlah gasvent', 'jumlah_gasvent', 'gasvent'],
+                'safety_mold' => ['safety mold', 'safety mold sensor limit switch', 'safety_mold'],
+                'qty_temp_channel_hr' => ['qty temperature controler hr', 'qty temperature controller hr', 'qty temp controller hr', 'qty_temp_channel_hr'],
+                'total_shoot' => ['total shoot', 'total_shoot'],
+                'product_code' => ['product code', 'product_code', 'part no'],
+                'description' => ['keterangan', 'description', 'deskripsi', 'catatan'],
+            ];
+
+            $detected = SpreadsheetReader::detectHeaderRow($rows, $aliasMap, 2, 15);
+            if (!$detected || !isset($detected['columns']['name'])) {
+                return back()->withErrors([
+                    'excel_file' => 'Header kolom "Nama Mold" tidak ditemukan. Gunakan template Master Mold atau format Excel Database Mold MS.',
+                ]);
+            }
+
+            $cols = $detected['columns'];
+            $dataRows = array_slice($rows, $detected['row_index'] + 1);
+            $imported = 0;
+            $updated = 0;
+            $skipped = 0;
+
+            DB::transaction(function () use ($dataRows, $cols, &$imported, &$updated, &$skipped) {
+                foreach ($dataRows as $row) {
+                    $name = SpreadsheetReader::cell($row, $cols['name'] ?? null);
+                    if ($name === null) {
+                        $skipped++;
+                        continue;
+                    }
+
+                    $kodeMold = SpreadsheetReader::cell($row, $cols['kode_mold'] ?? null);
+                    if ($kodeMold === '-' || strtolower((string) $kodeMold) === 'pending') {
+                        $kodeMold = null;
+                    }
+
+                    $rawStatus = strtolower((string) SpreadsheetReader::cell($row, $cols['status'] ?? null));
+                    $status = in_array($rawStatus, ['na', 'non-active', 'non active', 'nonaktif', 'inactive'], true) ? 'NA' : 'Active';
+
+                    $lastUsedMonth = $this->parseMonthValue(SpreadsheetReader::cell($row, $cols['last_used_month'] ?? null));
+                    $rawLastUsedYear = SpreadsheetReader::cell($row, $cols['last_used_year'] ?? null);
+                    $lastUsedYear = ($rawLastUsedYear !== null && is_numeric($rawLastUsedYear))
+                        ? (int) $rawLastUsedYear
+                        : null;
+                    if ($lastUsedYear !== null && ($lastUsedYear < 1990 || $lastUsedYear > 2100)) {
+                        $lastUsedYear = null;
+                    }
+
+                    $rawTotalShoot = SpreadsheetReader::cell($row, $cols['total_shoot'] ?? null);
+                    $totalShoot = ($rawTotalShoot !== null && is_numeric(str_replace(',', '', $rawTotalShoot)))
+                        ? max(0, (int) round((float) str_replace(',', '', $rawTotalShoot)))
+                        : null;
+
+                    $payload = [
+                        'kode_mold' => $kodeMold,
+                        'name' => $name,
+                        'status' => $status,
+                    ];
+
+                    $stringFields = [
+                        'cavity', 'ownership', 'type_cavity', 'production_year', 'dimensi_mold',
+                        'diameter_lokating_ring', 'type_cooling', 'type_eject', 'type_gate', 'type_mold',
+                        'ukuran_naple', 'qty_naple', 'naple_std_long', 'jumlah_cavity_std',
+                        'jumlah_piston_slider', 'jumlah_gasvent', 'safety_mold', 'qty_temp_channel_hr',
+                        'product_code', 'description',
+                    ];
+                    foreach ($stringFields as $field) {
+                        if (isset($cols[$field])) {
+                            $val = SpreadsheetReader::cell($row, $cols[$field]);
+                            if ($val !== null) {
+                                // Clean trailing ".0" from Excel numeric strings like "4.0" or "2022.0"
+                                if (preg_match('/^\d+\.0$/', $val)) {
+                                    $val = substr($val, 0, -2);
+                                }
+                                $payload[$field] = $val;
+                            }
+                        }
+                    }
+
+                    if ($lastUsedMonth !== null) {
+                        $payload['last_used_month'] = $lastUsedMonth;
+                    }
+                    if ($lastUsedYear !== null) {
+                        $payload['last_used_year'] = $lastUsedYear;
+                    }
+                    if ($totalShoot !== null) {
+                        $payload['total_shoot'] = $totalShoot;
+                    }
+
+                    $existing = null;
+                    if ($kodeMold !== null) {
+                        $existing = MasterDieset::where('kode_mold', $kodeMold)->first();
+                    }
+                    if (!$existing) {
+                        $existing = MasterDieset::where('name', $name)->first();
+                    }
+
+                    if ($existing) {
+                        $existing->update($payload);
+                        $updated++;
+                    } else {
+                        if (!isset($payload['total_shoot'])) {
+                            $payload['total_shoot'] = 0;
+                        }
+                        MasterDieset::create($payload);
+                        $imported++;
+                    }
+                }
+            });
+
+            return back()->with('success', "Import Master Mold selesai! {$imported} mold baru ditambahkan, {$updated} mold diperbarui" . ($skipped > 0 ? ", {$skipped} baris kosong dilewati." : '.'));
+        } catch (\Throwable $e) {
+            return back()->withErrors(['excel_file' => 'Gagal memproses berkas Excel/CSV: ' . $e->getMessage()]);
+        }
+    }
+
+    private function parseMonthValue(?string $raw): ?int
+    {
+        if ($raw === null) {
+            return null;
+        }
+        $clean = strtolower(trim($raw));
+        if (is_numeric($clean)) {
+            $num = (int) round((float) $clean);
+            return ($num >= 1 && $num <= 12) ? $num : null;
+        }
+
+        $map = [
+            'jan' => 1, 'januari' => 1, 'january' => 1,
+            'feb' => 2, 'februari' => 2, 'february' => 2,
+            'mar' => 3, 'maret' => 3, 'march' => 3,
+            'apr' => 4, 'april' => 4,
+            'mei' => 5, 'may' => 5,
+            'jun' => 6, 'juni' => 6, 'june' => 6,
+            'jul' => 7, 'juli' => 7, 'july' => 7,
+            'agu' => 8, 'ags' => 8, 'aug' => 8, 'agustus' => 8, 'august' => 8,
+            'sep' => 9, 'sept' => 9, 'september' => 9,
+            'okt' => 10, 'oct' => 10, 'oktober' => 10, 'october' => 10,
+            'nov' => 11, 'november' => 11,
+            'des' => 12, 'dec' => 12, 'desember' => 12, 'december' => 12,
+        ];
+
+        return $map[$clean] ?? null;
     }
 }

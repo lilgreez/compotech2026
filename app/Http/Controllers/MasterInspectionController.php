@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\MasterInspection;
+use App\Services\SpreadsheetReader;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class MasterInspectionController extends Controller
@@ -80,5 +82,118 @@ class MasterInspectionController extends Controller
     {
         MasterInspection::findOrFail($id)->delete();
         return back()->with('success', 'Data berhasil dihapus!');
+    }
+
+    public function downloadTemplate(string $format = 'xlsx')
+    {
+        $headers = ['Kategori', 'Nama Item', 'Deskripsi'];
+        $samples = [
+            ['kerusakan', 'Retak / Crack pada Cavity', 'Keretakan permukaan cavity akibat thermal fatigue'],
+            ['tindakan', 'Welding & Polishing Ulang', 'Perbaikan laser welding dilanjutkan polishing'],
+            ['alasan', 'Overheat / Cooling Tersumbat', 'Saluran cooling tersumbat kerak air'],
+        ];
+
+        return SpreadsheetReader::downloadTemplate('Template_Master_Inspection_IFU', $headers, $samples, $format);
+    }
+
+    public function importExcel(Request $request)
+    {
+        $request->validate([
+            'excel_file' => 'required|file|mimes:xlsx,xls,csv,txt|max:20480',
+            'default_type' => 'nullable|in:kerusakan,tindakan,alasan',
+        ]);
+
+        $defaultType = $request->input('default_type', 'kerusakan');
+
+        try {
+            $rows = SpreadsheetReader::readRows($request->file('excel_file'));
+            if (empty($rows)) {
+                return back()->withErrors(['excel_file' => 'File kosong atau tidak memiliki baris data.']);
+            }
+
+            $aliasMap = [
+                'type' => ['kategori', 'type', 'tipe', 'jenis', 'category'],
+                'name' => ['nama item', 'nama', 'name', 'item', 'jenis kerusakan', 'tindakan perbaikan', 'tindakan', 'alasan', 'alasan reasons', 'poin inspeksi'],
+                'description' => ['deskripsi', 'description', 'keterangan', 'catatan', 'notes'],
+            ];
+
+            $detected = SpreadsheetReader::detectHeaderRow($rows, $aliasMap, 1, 10);
+            if ($detected && isset($detected['columns']['name'])) {
+                $cols = $detected['columns'];
+                $dataRows = array_slice($rows, $detected['row_index'] + 1);
+            } else {
+                // Fallback sederhana: jika 1 kolom = [0]=name, jika >=2 kolom = [0]=type, [1]=name, [2]=description
+                $firstRow = $rows[0] ?? [];
+                $nonEmptyCols = count(array_filter($firstRow, fn ($v) => $v !== null && trim((string) $v) !== ''));
+                if ($nonEmptyCols >= 2) {
+                    $cols = ['type' => 0, 'name' => 1, 'description' => 2];
+                } else {
+                    $cols = ['name' => 0];
+                }
+                $dataRows = $rows;
+            }
+
+            $imported = 0;
+            $updated = 0;
+            $skipped = 0;
+
+            DB::transaction(function () use ($dataRows, $cols, $defaultType, &$imported, &$updated, &$skipped) {
+                foreach ($dataRows as $row) {
+                    $name = SpreadsheetReader::cell($row, $cols['name'] ?? null);
+                    if ($name === null) {
+                        $skipped++;
+                        continue;
+                    }
+
+                    $rawType = SpreadsheetReader::cell($row, $cols['type'] ?? null);
+                    $type = $this->normalizeType($rawType, $defaultType);
+                    $description = SpreadsheetReader::cell($row, $cols['description'] ?? null);
+
+                    $existing = MasterInspection::where('type', $type)
+                        ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+                        ->first();
+
+                    if ($existing) {
+                        $existing->update([
+                            'name' => $name,
+                            'description' => $description ?? $existing->description,
+                            'status' => 'active',
+                        ]);
+                        $updated++;
+                    } else {
+                        MasterInspection::create([
+                            'type' => $type,
+                            'name' => $name,
+                            'description' => $description,
+                            'part_id' => null,
+                            'status' => 'active',
+                        ]);
+                        $imported++;
+                    }
+                }
+            });
+
+            return back()->with('success', "Import Master Inspection selesai! {$imported} item baru ditambahkan, {$updated} item diperbarui" . ($skipped > 0 ? ", {$skipped} baris kosong dilewati." : '.'));
+        } catch (\Throwable $e) {
+            return back()->withErrors(['excel_file' => 'Gagal membaca berkas Excel/CSV: ' . $e->getMessage()]);
+        }
+    }
+
+    private function normalizeType(?string $raw, string $fallback): string
+    {
+        if ($raw === null) {
+            return $fallback;
+        }
+        $clean = strtolower(trim($raw));
+        if (str_contains($clean, 'rusak') || str_contains($clean, 'cacat') || str_contains($clean, 'damage')) {
+            return 'kerusakan';
+        }
+        if (str_contains($clean, 'tindak') || str_contains($clean, 'perbaik') || str_contains($clean, 'action') || str_contains($clean, 'repair')) {
+            return 'tindakan';
+        }
+        if (str_contains($clean, 'alas') || str_contains($clean, 'reason') || str_contains($clean, 'sebab') || str_contains($clean, 'cause')) {
+            return 'alasan';
+        }
+        return $fallback;
     }
 }

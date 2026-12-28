@@ -9,12 +9,14 @@
         $currentTabName = $tabNames[$tab] ?? 'Jenis Kerusakan';
     @endphp
 
-    <div x-data="{ 
-        showAddModal: false, 
-        showEditModal: false, 
+    <div x-data="{
+        showAddModal: false,
+        showEditModal: false,
         showDeleteModal: false,
+        showImportModal: false,
+        isUploading: false,
         formData: { id: '', name: '' }
-    }">
+    }" @keydown.escape.window="showAddModal = false; showEditModal = false; showDeleteModal = false; if(!isUploading) showImportModal = false">
 
         <!-- Mission Control Header -->
         <div class="px-6 py-5 bg-white border-b border-slate-200">
@@ -39,8 +41,12 @@
                 </div>
                 
                 <div class="flex items-center gap-2.5 w-full sm:w-auto shrink-0 justify-start sm:justify-end">
-                    <button @click="showAddModal = true" class="h-9 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 shadow-xs transition-all focus:ring-4 focus:ring-indigo-100 cursor-pointer whitespace-nowrap shrink-0">
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg> 
+                    <button type="button" @click="isUploading = false; showImportModal = true" class="h-9 px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-2 hover:border-slate-400 focus:ring-4 focus:ring-slate-100 transition-all cursor-pointer whitespace-nowrap shrink-0">
+                        <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                        <span>Upload Excel / CSV</span>
+                    </button>
+                    <button type="button" @click="showAddModal = true" class="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 transition-all focus:ring-4 focus:ring-blue-100 cursor-pointer whitespace-nowrap shrink-0">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                         <span>Tambah {{ $currentTabName }}</span>
                     </button>
                 </div>
@@ -110,9 +116,19 @@
 
             <!-- Alerts -->
             @if (session('success'))
-                <div class="bg-emerald-50 text-emerald-800 p-4 rounded-xl text-xs font-semibold border border-emerald-200 flex items-center shadow-2xs">
+                <div class="bg-emerald-50 text-emerald-800 p-4 rounded-xl text-xs font-semibold border border-emerald-200 flex items-center">
                     <svg class="w-5 h-5 mr-3 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                     <span>{{ session('success') }}</span>
+                </div>
+            @endif
+            @if ($errors->any())
+                <div class="bg-rose-50 text-rose-800 p-4 rounded-xl text-xs border border-rose-200">
+                    <div class="font-bold mb-1">Terdapat kesalahan input:</div>
+                    <ul class="list-disc pl-5 space-y-0.5">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
                 </div>
             @endif
 
@@ -229,13 +245,16 @@
                                         </td>
                                         
                                         <td class="px-5 py-3.5 text-center">
+                                            @php
+                                                $itemPayload = ['id' => $item->id, 'name' => $item->name];
+                                            @endphp
                                             <div class="flex justify-center items-center space-x-1.5">
-                                                <button @click="formData = { id: {{ $item->id }}, name: '{{ addslashes($item->name) }}' }; showEditModal = true" 
-                                                        class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors border border-transparent hover:border-amber-200" title="Edit Item">
+                                                <button type="button" @click="formData = @js($itemPayload); showEditModal = true"
+                                                        class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors border border-transparent hover:border-amber-200 cursor-pointer" title="Edit Item">
                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
                                                 </button>
-                                                <button @click="formData = { id: {{ $item->id }}, name: '{{ addslashes($item->name) }}' }; showDeleteModal = true" 
-                                                        class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200" title="Hapus Item">
+                                                <button type="button" @click="formData = @js($itemPayload); showDeleteModal = true"
+                                                        class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 cursor-pointer" title="Hapus Item">
                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                                                 </button>
                                             </div>
@@ -412,6 +431,74 @@
                         </form>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- ======================================================== -->
+        <!-- MODAL 4: UPLOAD EXCEL / CSV MASTER INSPECTION            -->
+        <!-- ======================================================== -->
+        <div x-show="showImportModal"
+             class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-4"
+             style="display: none;"
+             x-cloak>
+            <div class="bg-white rounded-xl shadow-lg w-full max-w-lg overflow-hidden border border-slate-200"
+                 @click.away="if(!isUploading) showImportModal = false">
+
+                <div class="flex justify-between items-center px-6 py-4 border-b border-slate-200 bg-slate-50">
+                    <div>
+                        <h3 class="text-slate-900 font-bold text-base">Upload Data Master Inspection (Excel / CSV)</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Impor massal kamus Jenis Kerusakan, Tindakan Perbaikan, dan Alasan</p>
+                    </div>
+                    <button type="button" @click="if(!isUploading) showImportModal = false" aria-label="Tutup modal" class="text-slate-400 hover:text-slate-600 hover:bg-slate-100 p-1.5 rounded-lg transition-colors cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                <form action="{{ route('master-inspections.import') }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-4" @submit="isUploading = true">
+                    @csrf
+
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-3.5 text-xs text-blue-900 space-y-2">
+                        <div class="font-bold">Format Kolom yang Didukung:</div>
+                        <p class="leading-relaxed">
+                            Kolom: <strong>Kategori</strong> (opsional: <code>kerusakan</code>, <code>tindakan</code>, atau <code>alasan</code>), <strong>Nama Item</strong> (wajib), dan <strong>Deskripsi</strong> (opsional). Jika kolom Kategori tidak ada di file, semua baris otomatis masuk ke kategori default di bawah.
+                        </p>
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <a href="{{ route('master-inspections.template', ['format' => 'xlsx']) }}" class="px-2.5 py-1.5 bg-white hover:bg-blue-100 text-blue-700 border border-blue-300 rounded-md font-semibold inline-flex items-center gap-1 transition">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                Template Excel (.xlsx)
+                            </a>
+                            <a href="{{ route('master-inspections.template', ['format' => 'csv']) }}" class="px-2.5 py-1.5 bg-white hover:bg-blue-100 text-blue-700 border border-blue-300 rounded-md font-semibold inline-flex items-center gap-1 transition">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                Template CSV (.csv)
+                            </a>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="default_type" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Kategori Default (jika file tanpa kolom Kategori)</label>
+                        <select name="default_type" id="default_type" class="w-full border-slate-300 rounded-lg text-xs py-2 px-3 bg-white focus:ring-blue-500 focus:border-blue-500 font-medium">
+                            <option value="kerusakan" {{ $tab === 'kerusakan' ? 'selected' : '' }}>Jenis Kerusakan</option>
+                            <option value="tindakan" {{ $tab === 'tindakan' ? 'selected' : '' }}>Tindakan Perbaikan</option>
+                            <option value="alasan" {{ $tab === 'alasan' ? 'selected' : '' }}>Alasan / Reasons</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="inspection_excel_file" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">Pilih Berkas (.xlsx, .xls, .csv) <span class="text-rose-500">*</span></label>
+                        <div class="border-2 border-dashed border-slate-300 rounded-xl p-5 text-center hover:border-blue-400 transition bg-slate-50">
+                            <input type="file" name="excel_file" id="inspection_excel_file" required accept=".xlsx,.xls,.csv" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                            <p class="text-[11px] text-slate-400 mt-2">Maksimal ukuran file: 20 MB. Item duplikat otomatis diperbarui tanpa menggandakan data.</p>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end space-x-2.5 pt-3 border-t border-slate-100">
+                        <button type="button" @click="showImportModal = false" :disabled="isUploading" class="px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">Batal</button>
+                        <button type="submit" :disabled="isUploading" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 hover:bg-blue-700 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
+                            <svg x-show="!isUploading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                            <span x-text="isUploading ? 'Memproses Upload...' : 'Mulai Import'"></span>
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
 
