@@ -19,6 +19,7 @@
         x-data="moldChecksheetForm({
             molds: @js($moldList),
             initialMoldId: {{ (int) old('dieset_id', $selectedDiesetId) }},
+            initialInspectionDate: @js(old('inspection_date', now('Asia/Jakarta')->format('Y-m-d\TH:i'))),
             defaultCheckpoints: @js($defaultCheckpoints),
             partsEndpointBase: @js(url('/inspections/mold-parts'))
         })"
@@ -222,16 +223,200 @@
                         </div>
                     </div>
 
-                    <div>
-                        <label for="inspection-date-input" class="block text-xs font-semibold text-gray-700 mb-1.5">Tanggal &amp; Jam Inspeksi <span class="text-red-600">*</span></label>
-                        <input
-                            id="inspection-date-input"
-                            type="datetime-local"
-                            name="inspection_date"
-                            value="{{ old('inspection_date', now()->format('Y-m-d\TH:i')) }}"
-                            required
-                            class="w-full h-[38px] px-3 text-xs border border-gray-300 rounded-lg tabular-nums focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                    <!-- Classic Laravel Date & Time Picker -->
+                    <div class="relative" @click.away="closeDatePicker()" @keydown.escape.window="closeDatePicker()">
+                        <label for="inspection-date-trigger" class="block text-xs font-semibold text-gray-700 mb-1.5">
+                            Tanggal &amp; Jam Inspeksi <span class="text-red-600">*</span>
+                        </label>
+                        <input type="hidden" name="inspection_date" :value="inspectionDateValue">
+
+                        <button
+                            id="inspection-date-trigger"
+                            type="button"
+                            @click="toggleDatePicker()"
+                            :aria-expanded="datePickerOpen.toString()"
+                            aria-haspopup="dialog"
+                            class="w-full h-[38px] px-3 text-xs border rounded-lg bg-white flex items-center justify-between gap-2 text-left transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                            :class="datePickerOpen ? 'border-blue-600 ring-2 ring-blue-500/20' : (!inspectionDateValue ? 'border-red-300 text-gray-400' : 'border-gray-300 text-gray-900 hover:border-gray-400')"
                         >
+                            <span class="flex items-center gap-2 min-w-0 truncate">
+                                <svg class="w-4 h-4 shrink-0" :class="inspectionDateValue ? 'text-gray-500' : 'text-gray-400'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                                </svg>
+                                <span class="font-medium tabular-nums truncate" x-text="formattedInspectionDate || 'Pilih tanggal & jam...'"></span>
+                            </span>
+                            <svg class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-150" :class="datePickerOpen ? 'rotate-180 text-blue-600' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+
+                        <p x-show="!inspectionDateValue && !datePickerOpen" x-cloak style="display: none;" class="mt-1 text-[11px] text-red-600 font-medium">
+                            Tanggal &amp; jam inspeksi wajib dipilih.
+                        </p>
+
+                        <!-- Date & Time Popover -->
+                        <div
+                            x-show="datePickerOpen"
+                            x-cloak
+                            style="display: none;"
+                            role="dialog"
+                            aria-label="Pilih Tanggal dan Jam Inspeksi"
+                            class="absolute left-0 sm:right-0 sm:left-auto lg:left-0 lg:right-auto mt-1.5 z-30 w-[320px] sm:w-[416px] bg-white rounded-xl border border-gray-200 shadow-lg overflow-hidden"
+                        >
+                            <div class="flex flex-col sm:flex-row">
+                                <!-- Left: Calendar Grid -->
+                                <div class="flex-1 p-3.5">
+                                    <!-- Month / Year Navigation -->
+                                    <div class="flex items-center justify-between gap-1.5 mb-3">
+                                        <button
+                                            type="button"
+                                            @click="prevMonth()"
+                                            aria-label="Bulan sebelumnya"
+                                            class="w-7 h-7 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 flex items-center justify-center transition cursor-pointer shrink-0"
+                                        >
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                                        </button>
+
+                                        <div class="flex items-center gap-1.5 min-w-0">
+                                            <select
+                                                x-model.number="calMonth"
+                                                aria-label="Pilih bulan"
+                                                class="h-7 pl-2 pr-6 py-0 text-xs font-semibold text-gray-800 bg-white border border-gray-200 rounded-lg focus:ring-blue-500 focus:border-blue-600 cursor-pointer"
+                                            >
+                                                <template x-for="(mName, mIdx) in monthNames" :key="mIdx">
+                                                    <option :value="mIdx" x-text="mName"></option>
+                                                </template>
+                                            </select>
+                                            <select
+                                                x-model.number="calYear"
+                                                aria-label="Pilih tahun"
+                                                class="h-7 pl-2 pr-6 py-0 text-xs font-semibold font-mono tabular-nums text-gray-800 bg-white border border-gray-200 rounded-lg focus:ring-blue-500 focus:border-blue-600 cursor-pointer"
+                                            >
+                                                <template x-for="yr in yearOptions" :key="yr">
+                                                    <option :value="yr" x-text="yr"></option>
+                                                </template>
+                                            </select>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            @click="nextMonth()"
+                                            aria-label="Bulan berikutnya"
+                                            class="w-7 h-7 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 flex items-center justify-center transition cursor-pointer shrink-0"
+                                        >
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                                        </button>
+                                    </div>
+
+                                    <!-- Weekday Headers -->
+                                    <div class="grid grid-cols-7 mb-1">
+                                        <template x-for="dayLabel in ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']" :key="dayLabel">
+                                            <div class="h-7 flex items-center justify-center text-[11px] font-semibold text-gray-500" x-text="dayLabel"></div>
+                                        </template>
+                                    </div>
+
+                                    <!-- Calendar Day Cells -->
+                                    <div class="grid grid-cols-7 gap-0.5">
+                                        <template x-for="cell in calendarCells" :key="cell.key">
+                                            <button
+                                                type="button"
+                                                @click="selectCalendarDate(cell)"
+                                                class="h-8 w-full rounded-lg text-xs tabular-nums flex items-center justify-center transition cursor-pointer"
+                                                :class="cell.isSelected
+                                                    ? 'bg-blue-600 text-white font-bold'
+                                                    : (cell.isToday
+                                                        ? 'border border-blue-300 bg-blue-50 text-blue-700 font-bold hover:bg-blue-100'
+                                                        : (cell.inMonth
+                                                            ? 'text-gray-800 font-medium hover:bg-gray-100'
+                                                            : 'text-gray-300 hover:bg-gray-50 hover:text-gray-500'))"
+                                                x-text="cell.day"
+                                            ></button>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                <!-- Right: Classic Time Picker -->
+                                <div class="w-full sm:w-[144px] border-t sm:border-t-0 sm:border-l border-gray-200 bg-slate-50/70 p-3.5 flex flex-col justify-between gap-3">
+                                    <div>
+                                        <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1">Waktu (WIB)</div>
+                                        <div class="px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-center font-mono font-bold text-base text-gray-900 tabular-nums">
+                                            <span x-text="selectedDate ? `${pad2(selectedHour)}:${pad2(selectedMinute)}` : '--:--'"></span>
+                                        </div>
+
+                                        <div class="grid grid-cols-2 gap-1.5 mt-3">
+                                            <div>
+                                                <label class="block text-[10px] font-semibold text-gray-500 mb-1">Jam</label>
+                                                <select
+                                                    x-model.number="selectedHour"
+                                                    @change="ensureDateSelected()"
+                                                    aria-label="Pilih jam"
+                                                    class="w-full h-8 px-1.5 text-xs font-mono font-semibold tabular-nums text-gray-800 bg-white border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-600 cursor-pointer"
+                                                >
+                                                    <template x-for="h in hoursList" :key="h">
+                                                        <option :value="h" x-text="pad2(h)"></option>
+                                                    </template>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="block text-[10px] font-semibold text-gray-500 mb-1">Menit</label>
+                                                <select
+                                                    x-model.number="selectedMinute"
+                                                    @change="ensureDateSelected()"
+                                                    aria-label="Pilih menit"
+                                                    class="w-full h-8 px-1.5 text-xs font-mono font-semibold tabular-nums text-gray-800 bg-white border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-600 cursor-pointer"
+                                                >
+                                                    <template x-for="m in minutesList" :key="m">
+                                                        <option :value="m" x-text="pad2(m)"></option>
+                                                    </template>
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        <div class="mt-2.5">
+                                            <div class="text-[10px] font-semibold text-gray-500 mb-1">Menit Cepat</div>
+                                            <div class="grid grid-cols-4 sm:grid-cols-2 gap-1">
+                                                <template x-for="qm in [0, 15, 30, 45]" :key="qm">
+                                                    <button
+                                                        type="button"
+                                                        @click="selectedMinute = qm; ensureDateSelected()"
+                                                        class="py-1 rounded-md text-[11px] font-mono font-semibold border transition cursor-pointer tabular-nums"
+                                                        :class="selectedDate && selectedMinute === qm ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-100'"
+                                                        x-text="`:${pad2(qm)}`"
+                                                    ></button>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Footer Action Bar: Hapus & Hari ini -->
+                            <div class="px-3.5 py-2.5 bg-gray-50 border-t border-gray-200 flex items-center justify-between gap-2">
+                                <button
+                                    type="button"
+                                    @click="clearDatePicker()"
+                                    class="px-2.5 py-1.5 text-xs font-semibold text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                                >
+                                    Hapus
+                                </button>
+                                <div class="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        @click="setTodayNow()"
+                                        class="px-2.5 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition cursor-pointer"
+                                    >
+                                        Hari ini
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="closeDatePicker()"
+                                        class="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition cursor-pointer"
+                                    >
+                                        Selesai
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-2 gap-2.5">
@@ -548,7 +733,7 @@
                         </a>
                         <button
                             type="submit"
-                            :disabled="submitting || !selectedMoldId"
+                            :disabled="submitting || !selectedMoldId || !inspectionDateValue"
                             class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition"
                         >
                             <span x-text="submitting ? 'Menyimpan Checksheet...' : 'Simpan Checksheet Inspeksi'"></span>
@@ -586,6 +771,16 @@
                 dropdownOpen: false,
                 highlightedIndex: 0,
                 suggestionLimit: 10,
+                datePickerOpen: false,
+                selectedDate: null,
+                selectedHour: 0,
+                selectedMinute: 0,
+                calYear: new Date().getFullYear(),
+                calMonth: new Date().getMonth(),
+                monthNames: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'],
+                shortMonthNames: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
+                hoursList: Array.from({ length: 24 }, (_, i) => i),
+                minutesList: Array.from({ length: 60 }, (_, i) => i),
                 partsEndpointBase: config.partsEndpointBase,
                 loadingParts: false,
                 moldParts: [],
@@ -645,6 +840,7 @@
                 },
 
                 openDropdown() {
+                    this.datePickerOpen = false;
                     this.dropdownOpen = true;
                     this.highlightedIndex = 0;
                     this.suggestionLimit = 10;
@@ -735,11 +931,132 @@
                     return this.ngCheckpointCount > 0 || this.damagedPartsCount > 0;
                 },
 
+                get yearOptions() {
+                    const base = new Date().getFullYear();
+                    const years = [];
+                    for (let y = base - 5; y <= base + 2; y++) years.push(y);
+                    if (this.calYear && !years.includes(this.calYear)) years.push(this.calYear);
+                    return years.sort((a, b) => a - b);
+                },
+
+                get inspectionDateValue() {
+                    if (!this.selectedDate) return '';
+                    return `${this.selectedDate}T${this.pad2(this.selectedHour)}:${this.pad2(this.selectedMinute)}`;
+                },
+
+                get formattedInspectionDate() {
+                    if (!this.selectedDate) return '';
+                    const parts = this.selectedDate.split('-');
+                    if (parts.length !== 3) return this.selectedDate;
+                    const y = Number(parts[0]);
+                    const m = Number(parts[1]) - 1;
+                    const d = Number(parts[2]);
+                    return `${this.pad2(d)} ${this.shortMonthNames[m] || ''} ${y}, ${this.pad2(this.selectedHour)}:${this.pad2(this.selectedMinute)}`;
+                },
+
+                get calendarCells() {
+                    const firstDay = new Date(this.calYear, this.calMonth, 1);
+                    const startOffset = firstDay.getDay();
+                    const startDate = new Date(this.calYear, this.calMonth, 1 - startOffset);
+                    const now = new Date();
+                    const todayKey = `${now.getFullYear()}-${this.pad2(now.getMonth() + 1)}-${this.pad2(now.getDate())}`;
+                    const cells = [];
+
+                    for (let i = 0; i < 42; i++) {
+                        const d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
+                        const iso = `${d.getFullYear()}-${this.pad2(d.getMonth() + 1)}-${this.pad2(d.getDate())}`;
+                        cells.push({
+                            key: iso,
+                            iso,
+                            day: d.getDate(),
+                            year: d.getFullYear(),
+                            month: d.getMonth(),
+                            inMonth: d.getMonth() === this.calMonth,
+                            isToday: iso === todayKey,
+                            isSelected: iso === this.selectedDate
+                        });
+                    }
+                    return cells;
+                },
+
+                pad2(n) {
+                    return String(Number(n || 0)).padStart(2, '0');
+                },
+
+                parseInitialDate(raw) {
+                    if (!raw || typeof raw !== 'string') return;
+                    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+                    if (!match) return;
+                    this.selectedDate = `${match[1]}-${match[2]}-${match[3]}`;
+                    this.calYear = Number(match[1]);
+                    this.calMonth = Number(match[2]) - 1;
+                    this.selectedHour = Number(match[4]);
+                    this.selectedMinute = Number(match[5]);
+                },
+
+                toggleDatePicker() {
+                    this.datePickerOpen = !this.datePickerOpen;
+                    if (this.datePickerOpen) {
+                        this.dropdownOpen = false;
+                    }
+                },
+
+                closeDatePicker() {
+                    this.datePickerOpen = false;
+                },
+
+                prevMonth() {
+                    if (this.calMonth === 0) {
+                        this.calMonth = 11;
+                        this.calYear -= 1;
+                    } else {
+                        this.calMonth -= 1;
+                    }
+                },
+
+                nextMonth() {
+                    if (this.calMonth === 11) {
+                        this.calMonth = 0;
+                        this.calYear += 1;
+                    } else {
+                        this.calMonth += 1;
+                    }
+                },
+
+                selectCalendarDate(cell) {
+                    this.selectedDate = cell.iso;
+                    this.calYear = cell.year;
+                    this.calMonth = cell.month;
+                },
+
+                ensureDateSelected() {
+                    if (!this.selectedDate) {
+                        const now = new Date();
+                        this.selectedDate = `${now.getFullYear()}-${this.pad2(now.getMonth() + 1)}-${this.pad2(now.getDate())}`;
+                        this.calYear = now.getFullYear();
+                        this.calMonth = now.getMonth();
+                    }
+                },
+
+                setTodayNow() {
+                    const now = new Date();
+                    this.selectedDate = `${now.getFullYear()}-${this.pad2(now.getMonth() + 1)}-${this.pad2(now.getDate())}`;
+                    this.calYear = now.getFullYear();
+                    this.calMonth = now.getMonth();
+                    this.selectedHour = now.getHours();
+                    this.selectedMinute = now.getMinutes();
+                },
+
+                clearDatePicker() {
+                    this.selectedDate = null;
+                },
+
                 formatNumber(val) {
                     return new Intl.NumberFormat('en-US').format(Number(val || 0));
                 },
 
                 init() {
+                    this.parseInitialDate(config.initialInspectionDate);
                     if (this.selectedMoldId) {
                         const found = this.selectedMold;
                         if (found) {
