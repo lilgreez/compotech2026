@@ -119,6 +119,9 @@ class MasterDiesetController extends Controller
             'production_year' => 'nullable|string|max:50',
             'last_used_month' => 'nullable|integer|min:1|max:12',
             'last_used_year' => 'nullable|integer|min:1990|max:2100',
+            'dimensi_p' => 'nullable|numeric|min:0',
+            'dimensi_l' => 'nullable|numeric|min:0',
+            'dimensi_t' => 'nullable|numeric|min:0',
             'dimensi_mold' => 'nullable|string|max:100',
             'diameter_lokating_ring' => 'nullable|string|max:50',
             'type_cooling' => 'nullable|string|max:50',
@@ -137,6 +140,14 @@ class MasterDiesetController extends Controller
             'product_code' => 'nullable|string|max:255',
             'description' => 'nullable|string|max:1000',
         ]);
+
+        $validated['dimensi_mold'] = MasterDieset::formatDimensions(
+            $validated['dimensi_p'] ?? null,
+            $validated['dimensi_l'] ?? null,
+            $validated['dimensi_t'] ?? null,
+            $validated['dimensi_mold'] ?? null
+        );
+        unset($validated['dimensi_p'], $validated['dimensi_l'], $validated['dimensi_t']);
 
         if (empty($validated['status'])) {
             $validated['status'] = 'Active';
@@ -163,6 +174,9 @@ class MasterDiesetController extends Controller
             'production_year' => 'nullable|string|max:50',
             'last_used_month' => 'nullable|integer|min:1|max:12',
             'last_used_year' => 'nullable|integer|min:1990|max:2100',
+            'dimensi_p' => 'nullable|numeric|min:0',
+            'dimensi_l' => 'nullable|numeric|min:0',
+            'dimensi_t' => 'nullable|numeric|min:0',
             'dimensi_mold' => 'nullable|string|max:100',
             'diameter_lokating_ring' => 'nullable|string|max:50',
             'type_cooling' => 'nullable|string|max:50',
@@ -181,6 +195,14 @@ class MasterDiesetController extends Controller
             'product_code' => 'nullable|string|max:255',
             'description' => 'nullable|string|max:1000',
         ]);
+
+        $validated['dimensi_mold'] = MasterDieset::formatDimensions(
+            $validated['dimensi_p'] ?? null,
+            $validated['dimensi_l'] ?? null,
+            $validated['dimensi_t'] ?? null,
+            $validated['dimensi_mold'] ?? null
+        );
+        unset($validated['dimensi_p'], $validated['dimensi_l'], $validated['dimensi_t']);
 
         $masterDieset->update($validated);
         return redirect()->route('master-diesets.index')->with('success', 'Data Master Mold berhasil diperbarui!');
@@ -352,7 +374,9 @@ class MasterDiesetController extends Controller
             'Thn Mold',
             'Bulan Terakhir Digunakan',
             'Tahun Terakhir Digunakan',
-            'Dimensi Mold',
+            'Dimensi P (mm)',
+            'Dimensi L (mm)',
+            'Dimensi T (mm)',
             'Diameter Lokating Ring',
             'Type Cooling',
             'Type Eject',
@@ -382,7 +406,9 @@ class MasterDiesetController extends Controller
                 '2026',
                 '12',
                 '2026',
-                '250 x 300 x 270',
+                '250',
+                '300',
+                '270',
                 '100',
                 'Chiller',
                 'STD',
@@ -427,7 +453,10 @@ class MasterDiesetController extends Controller
                 'production_year' => ['thn mold', 'tahun mold', 'tahun dibuat', 'production year', 'production_year'],
                 'last_used_month' => ['bulan terakhir digunakan', 'last used month', 'last_used_month', 'bln terakhir'],
                 'last_used_year' => ['tahun terakhir digunakan', 'last used year', 'last_used_year', 'thn terakhir'],
-                'dimensi_mold' => ['dimensi mold', 'dimensi_mold', 'dimensi'],
+                'dimensi_p' => ['dimensi p mm', 'dimensi p', 'dimensi_p', 'panjang mold', 'panjang mm', 'panjang', 'p mm'],
+                'dimensi_l' => ['dimensi l mm', 'dimensi l', 'dimensi_l', 'lebar mold', 'lebar mm', 'lebar', 'l mm'],
+                'dimensi_t' => ['dimensi t mm', 'dimensi t', 'dimensi_t', 'tinggi mold', 'tinggi mm', 'tinggi', 't mm'],
+                'dimensi_mold' => ['dimensi mold', 'dimensi mold p x l x t', 'dimensi_mold', 'dimensi'],
                 'diameter_lokating_ring' => ['diameter lokating ring', 'diameter_lokating_ring', 'lokating ring'],
                 'type_cooling' => ['type cooling', 'type_cooling', 'cooling'],
                 'type_eject' => ['type eject', 'type_eject', 'eject'],
@@ -496,7 +525,7 @@ class MasterDiesetController extends Controller
                     ];
 
                     $stringFields = [
-                        'cavity', 'ownership', 'type_cavity', 'production_year', 'dimensi_mold',
+                        'cavity', 'ownership', 'type_cavity', 'production_year',
                         'diameter_lokating_ring', 'type_cooling', 'type_eject', 'type_gate', 'type_mold',
                         'ukuran_naple', 'qty_naple', 'naple_std_long', 'jumlah_cavity_std',
                         'jumlah_piston_slider', 'jumlah_gasvent', 'safety_mold', 'qty_temp_channel_hr',
@@ -513,6 +542,15 @@ class MasterDiesetController extends Controller
                                 $payload[$field] = $val;
                             }
                         }
+                    }
+
+                    $dimP = isset($cols['dimensi_p']) ? SpreadsheetReader::cell($row, $cols['dimensi_p']) : null;
+                    $dimL = isset($cols['dimensi_l']) ? SpreadsheetReader::cell($row, $cols['dimensi_l']) : null;
+                    $dimT = isset($cols['dimensi_t']) ? SpreadsheetReader::cell($row, $cols['dimensi_t']) : null;
+                    $rawDim = isset($cols['dimensi_mold']) ? SpreadsheetReader::cell($row, $cols['dimensi_mold']) : null;
+                    $formattedDim = MasterDieset::formatDimensions($dimP, $dimL, $dimT, $rawDim);
+                    if ($formattedDim !== null) {
+                        $payload['dimensi_mold'] = $formattedDim;
                     }
 
                     if ($lastUsedMonth !== null) {

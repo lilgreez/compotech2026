@@ -145,9 +145,62 @@
                 </div>
 
                 <div class="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    @php
+                        $dimParts = \App\Models\MasterDieset::parseDimensions($dieset->dimensi_mold);
+                        $dimP = old('dimensi_p', $dimParts['p']);
+                        $dimL = old('dimensi_l', $dimParts['l']);
+                        $dimT = old('dimensi_t', $dimParts['t']);
+                    @endphp
                     <div>
-                        <label for="dimensi_mold" class="block text-xs font-semibold text-gray-700 mb-1.5">Dimensi Mold (P x L x T)</label>
-                        <input id="dimensi_mold" type="text" name="dimensi_mold" value="{{ old('dimensi_mold', $dieset->dimensi_mold) }}" placeholder="Contoh: 250 x 300 x 270" class="w-full h-[38px] px-3 font-mono text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600">
+                        <label for="dimensi_p" class="block text-xs font-semibold text-gray-700 mb-1.5">
+                            Dimensi Mold (P &times; L &times; T) <span class="font-normal text-gray-400">(mm)</span>
+                        </label>
+                        <div class="flex items-center h-[38px] border border-gray-300 rounded-lg bg-white overflow-hidden focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-600 transition">
+                            <input
+                                id="dimensi_p"
+                                x-ref="dimP"
+                                type="number"
+                                step="any"
+                                min="0"
+                                inputmode="decimal"
+                                name="dimensi_p"
+                                value="{{ $dimP }}"
+                                placeholder="P"
+                                aria-label="Panjang Mold (mm)"
+                                @keydown="if ($event.key === 'x' || $event.key === 'X' || $event.key === ' ') { $event.preventDefault(); $refs.dimL.focus(); }"
+                                class="w-full min-w-0 h-full px-2 text-center font-mono tabular-nums text-xs border-0 focus:ring-0 bg-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            >
+                            <span class="text-xs font-semibold text-gray-400 select-none px-1">&times;</span>
+                            <input
+                                id="dimensi_l"
+                                x-ref="dimL"
+                                type="number"
+                                step="any"
+                                min="0"
+                                inputmode="decimal"
+                                name="dimensi_l"
+                                value="{{ $dimL }}"
+                                placeholder="L"
+                                aria-label="Lebar Mold (mm)"
+                                @keydown="if ($event.key === 'x' || $event.key === 'X' || $event.key === ' ') { $event.preventDefault(); $refs.dimT.focus(); }"
+                                class="w-full min-w-0 h-full px-2 text-center font-mono tabular-nums text-xs border-0 focus:ring-0 bg-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            >
+                            <span class="text-xs font-semibold text-gray-400 select-none px-1">&times;</span>
+                            <input
+                                id="dimensi_t"
+                                x-ref="dimT"
+                                type="number"
+                                step="any"
+                                min="0"
+                                inputmode="decimal"
+                                name="dimensi_t"
+                                value="{{ $dimT }}"
+                                placeholder="T"
+                                aria-label="Tinggi Mold (mm)"
+                                class="w-full min-w-0 h-full px-2 text-center font-mono tabular-nums text-xs border-0 focus:ring-0 bg-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            >
+                        </div>
+                        <p class="text-[11px] text-gray-400 mt-1">Isi angka P, L, dan T saja tanpa mengetik "x" (contoh: 250, 300, 270).</p>
                     </div>
 
                     <div>

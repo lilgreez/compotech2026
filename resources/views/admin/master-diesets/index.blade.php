@@ -553,7 +553,7 @@
                     <div class="bg-blue-50 border border-blue-200 rounded-lg p-3.5 text-xs text-blue-900 space-y-2">
                         <div class="font-bold">Format Kolom yang Didukung:</div>
                         <p class="leading-relaxed">
-                            Header otomatis dikenali dari baris 1 sampai 15. Kolom wajib: <strong>Nama Mold</strong>. Kolom opsional: <em>Kode Mold, Cavity, Status (Active/NA), Ownership, Type Cavity, Thn Mold, Bulan/Tahun Terakhir Digunakan, Dimensi Mold, Type Cooling/Gate/Mold</em>, dll. Data dengan Kode Mold / Nama sama akan otomatis diperbarui.
+                            Header otomatis dikenali dari baris 1 sampai 15. Kolom wajib: <strong>Nama Mold</strong>. Untuk dimensi mold, cukup isi angka di kolom <strong>Dimensi P (mm)</strong>, <strong>Dimensi L (mm)</strong>, dan <strong>Dimensi T (mm)</strong> tanpa mengetik "x" (format 1 kolom <em>Dimensi Mold</em> lama juga tetap didukung). Data dengan Kode Mold / Nama sama akan otomatis diperbarui.
                         </p>
                         <div class="flex flex-wrap items-center gap-2 pt-1">
                             <a href="{{ route('master-diesets.template', ['format' => 'xlsx']) }}" class="px-2.5 py-1.5 bg-white hover:bg-blue-100 text-blue-700 border border-blue-300 rounded-md font-semibold inline-flex items-center gap-1 transition">
