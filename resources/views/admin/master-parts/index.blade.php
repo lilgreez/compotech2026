@@ -216,14 +216,18 @@
                         <thead class="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
                             <tr>
                                 <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200 w-14">No.</th>
-                                <th scope="col" class="px-4 py-3.5 font-bold border-r border-slate-200">Item No. / Part Code</th>
-                                <th scope="col" class="px-4 py-3.5 font-bold border-r border-slate-200">Description / Part Name</th>
-                                <th scope="col" class="px-4 py-3.5 font-bold border-r border-slate-200">Digunakan di Mold</th>
-                                <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200">Stok &amp; Min. Kritis</th>
+                                <th scope="col" class="px-4 py-3.5 font-bold border-r border-slate-200">Part Code</th>
+                                <th scope="col" class="px-4 py-3.5 font-bold border-r border-slate-200">Nama Part</th>
+                                <th scope="col" class="px-4 py-3.5 font-bold border-r border-slate-200">Deskripsi</th>
+                                <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200">Digunakan di Mold</th>
+                                <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200">Titik Terpasang</th>
+                                <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200">Stok</th>
+                                <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200">Min. Kritis</th>
+                                <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200">Saran Min.</th>
                                 <th scope="col" class="px-4 py-3.5 font-bold text-right border-r border-slate-200">Max Shoot</th>
                                 <th scope="col" class="px-4 py-3.5 font-bold text-center border-r border-slate-200">Foto</th>
                                 <th scope="col" class="px-4 py-3.5 font-bold border-r border-slate-200">Notes</th>
-                                <th scope="col" class="px-4 py-3.5 font-bold text-center min-w-[120px]">Action</th>
+                                <th scope="col" class="px-4 py-3.5 font-bold text-center min-w-[100px] sticky right-0 z-10 bg-slate-50 border-l border-slate-200">Action</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
@@ -251,48 +255,52 @@
                                         'name' => $part->name,
                                     ];
                                 @endphp
-                                <tr class="bg-white hover:bg-slate-50/80 transition-colors {{ $isCritical ? 'bg-rose-50/25' : '' }}">
+                                <tr class="group transition-colors {{ $isCritical ? 'bg-rose-50/30 hover:bg-rose-50/60' : 'bg-white hover:bg-slate-50' }}">
                                     <!-- No. -->
                                     <td class="px-4 py-3 text-center text-slate-400 border-r border-slate-100 font-mono tabular-nums">
                                         {{ $parts->firstItem() + $index }}
                                     </td>
 
-                                    <!-- Item No / Code -->
+                                    <!-- Part Code -->
                                     <td class="px-4 py-3 border-r border-slate-100">
                                         <span class="font-mono font-bold text-slate-800 tracking-tight text-xs bg-slate-100 border border-slate-200 px-2 py-0.5 rounded inline-block">
                                             {{ $part->part_code }}
                                         </span>
                                     </td>
 
-                                    <!-- Description / Name -->
-                                    <td class="px-4 py-3 border-r border-slate-100">
-                                        <div class="font-bold text-slate-900">{{ $part->name }}</div>
-                                        @if($part->description && $part->description !== $part->name)
-                                            <div class="text-[11px] text-slate-500 mt-0.5 truncate max-w-xs" title="{{ $part->description }}">{{ $part->description }}</div>
-                                        @endif
+                                    <!-- Nama Part -->
+                                    <td class="px-4 py-3 border-r border-slate-100 font-bold text-slate-900 max-w-xs truncate" title="{{ $part->name }}">
+                                        {{ $part->name }}
+                                    </td>
+
+                                    <!-- Deskripsi -->
+                                    <td class="px-4 py-3 border-r border-slate-100 text-slate-600 max-w-xs truncate" title="{{ $part->description }}">
+                                        {{ ($part->description && $part->description !== $part->name) ? $part->description : '-' }}
                                     </td>
 
                                     <!-- Digunakan di Mold -->
-                                    <td class="px-4 py-3 border-r border-slate-100">
+                                    <td class="px-4 py-3 text-center border-r border-slate-100">
                                         @if($usage['mold_count'] > 0)
                                             <button type="button"
                                                     @click="openMolds(@js($moldsPayload))"
-                                                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">
-                                                <span class="font-mono tabular-nums">Dipakai di {{ $usage['mold_count'] }} Mold</span>
-                                                <span class="text-[10px] font-normal text-blue-600">({{ $usage['total_slots'] }} titik)</span>
+                                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition cursor-pointer"
+                                                    title="Lihat daftar {{ $usage['mold_count'] }} mold pengguna part ini">
+                                                <span class="font-mono tabular-nums">{{ $usage['mold_count'] }} Mold</span>
+                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                                             </button>
-                                            <div class="text-[10px] text-slate-500 mt-1 max-w-[210px] truncate"
-                                                 title="{{ collect($usage['molds'])->pluck('name')->implode(', ') }}">
-                                                {{ collect($usage['molds'])->pluck('name')->take(2)->implode(', ') }}@if($usage['mold_count'] > 2), +{{ $usage['mold_count'] - 2 }} mold lainnya @endif
-                                            </div>
                                         @else
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-500 border border-slate-200">
-                                                Belum terpasang di mold
+                                            <span class="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 text-slate-500 border border-slate-200">
+                                                0 Mold
                                             </span>
                                         @endif
                                     </td>
 
-                                    <!-- Stok & Batas Min. Kritis -->
+                                    <!-- Titik Terpasang -->
+                                    <td class="px-4 py-3 text-center border-r border-slate-100 font-mono tabular-nums text-slate-700 font-semibold">
+                                        {{ $usage['total_slots'] > 0 ? number_format($usage['total_slots']) . ' titik' : '-' }}
+                                    </td>
+
+                                    <!-- Stok -->
                                     <td class="px-4 py-3 text-center border-r border-slate-100">
                                         @if($isCritical)
                                             <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold font-mono tabular-nums bg-rose-50 text-rose-700 border border-rose-200">
@@ -303,13 +311,21 @@
                                                 {{ number_format($part->current_stock) }} pcs
                                             </span>
                                         @endif
-                                        <div class="text-[10px] text-slate-500 font-mono tabular-nums mt-1">
-                                            Min. Kritis: <strong class="text-slate-700">{{ number_format($minStock) }}</strong>
-                                        </div>
+                                    </td>
+
+                                    <!-- Min. Kritis -->
+                                    <td class="px-4 py-3 text-center border-r border-slate-100 font-mono tabular-nums font-semibold text-slate-700">
+                                        {{ number_format($minStock) }} pcs
+                                    </td>
+
+                                    <!-- Saran Min. -->
+                                    <td class="px-4 py-3 text-center border-r border-slate-100 font-mono tabular-nums">
                                         @if($usage['mold_count'] > $minStock)
-                                            <div class="text-[10px] text-amber-700 font-semibold mt-0.5">
-                                                Saran min: &ge; {{ $usage['mold_count'] }}
-                                            </div>
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                                &ge; {{ number_format($usage['mold_count']) }} pcs
+                                            </span>
+                                        @else
+                                            <span class="text-slate-400">-</span>
                                         @endif
                                     </td>
 
@@ -325,7 +341,7 @@
                                                 <img src="{{ asset('storage/'.$part->image_path) }}" alt="{{ $part->part_code }}" width="44" height="32" class="h-8 w-11 object-cover rounded border border-slate-200">
                                             </div>
                                         @else
-                                            <span class="text-[10px] text-slate-400 italic">No image</span>
+                                            <span class="text-slate-400">-</span>
                                         @endif
                                     </td>
 
@@ -335,7 +351,7 @@
                                     </td>
 
                                     <!-- Action -->
-                                    <td class="px-4 py-3 text-center">
+                                    <td class="px-4 py-3 text-center sticky right-0 border-l border-slate-200 transition-colors {{ $isCritical ? 'bg-[#fff7f8] group-hover:bg-rose-50' : 'bg-white group-hover:bg-slate-50' }}">
                                         <div class="flex justify-center items-center space-x-1.5">
                                             <a href="{{ route('master-parts.edit', $part->id) }}" class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors border border-transparent hover:border-amber-200" title="Edit Part & Batas Min. Kritis">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
@@ -348,7 +364,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="9" class="px-6 py-14 text-center">
+                                    <td colspan="13" class="px-6 py-14 text-center">
                                         <div class="flex flex-col items-center justify-center max-w-sm mx-auto">
                                             <div class="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 mb-3 border border-slate-200">
                                                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path></svg>
