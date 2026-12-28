@@ -10,13 +10,11 @@
     @endphp
 
     <div x-data="{
-        showAddModal: false,
-        showEditModal: false,
         showDeleteModal: false,
         showImportModal: false,
         isUploading: false,
         formData: { id: '', name: '' }
-    }" @keydown.escape.window="showAddModal = false; showEditModal = false; showDeleteModal = false; if(!isUploading) showImportModal = false">
+    }" @keydown.escape.window="showDeleteModal = false; if(!isUploading) showImportModal = false">
 
         <!-- Mission Control Header -->
         <div class="px-6 py-5 bg-white border-b border-slate-200">
@@ -45,10 +43,10 @@
                         <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
                         <span>Upload Excel / CSV</span>
                     </button>
-                    <button type="button" @click="showAddModal = true" class="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 transition-all focus:ring-4 focus:ring-blue-100 cursor-pointer whitespace-nowrap shrink-0">
+                    <a href="{{ route('master-inspections.create', ['tab' => $tab]) }}" class="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 transition-all focus:ring-4 focus:ring-blue-100 whitespace-nowrap shrink-0">
                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                         <span>Tambah {{ $currentTabName }}</span>
-                    </button>
+                    </a>
                 </div>
             </div>
         </div>
@@ -249,10 +247,10 @@
                                                 $itemPayload = ['id' => $item->id, 'name' => $item->name];
                                             @endphp
                                             <div class="flex justify-center items-center space-x-1.5">
-                                                <button type="button" @click="formData = @js($itemPayload); showEditModal = true"
-                                                        class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors border border-transparent hover:border-amber-200 cursor-pointer" title="Edit Item">
+                                                <a href="{{ route('master-inspections.edit', $item->id) }}"
+                                                   class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors border border-transparent hover:border-amber-200" title="Edit Item">
                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
-                                                </button>
+                                                </a>
                                                 <button type="button" @click="formData = @js($itemPayload); showDeleteModal = true"
                                                         class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 cursor-pointer" title="Hapus Item">
                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
@@ -280,9 +278,9 @@
                                                         Reset Pencarian
                                                     </a>
                                                 @else
-                                                    <button type="button" @click="showAddModal = true" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-xs transition">
+                                                    <a href="{{ route('master-inspections.create', ['tab' => $tab]) }}" class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition">
                                                         + Tambah {{ $currentTabName }}
-                                                    </button>
+                                                    </a>
                                                 @endif
                                             </div>
                                         </td>
@@ -303,102 +301,6 @@
                         </div>
                     @endif
                 </div>
-            </div>
-        </div>
-
-        <!-- ======================================================== -->
-        <!-- MODAL 1: TAMBAH DATA KAMUS                                -->
-        <!-- ======================================================== -->
-        <div x-show="showAddModal" 
-             class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-sm p-4" 
-             style="display: none;"
-             x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" 
-             x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
-             x-cloak>
-            <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all flex flex-col border border-slate-200" 
-                 @click.away="showAddModal = false">
-                
-                <div class="flex justify-between items-center px-6 py-4 border-b border-slate-200 bg-slate-50">
-                    <div class="flex items-center space-x-2.5">
-                        <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                        </div>
-                        <div>
-                            <h3 class="text-slate-900 font-bold text-base leading-tight">Tambah {{ $currentTabName }}</h3>
-                            <p class="text-xs text-slate-500">Kamus standarisasi formulir inspeksi mold</p>
-                        </div>
-                    </div>
-                    <button @click="showAddModal = false" class="text-slate-400 hover:text-slate-600 hover:bg-slate-100 p-1.5 rounded-lg transition-colors">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                    </button>
-                </div>
-
-                <form action="{{ route('master-inspections.store') }}" method="POST" class="p-6">
-                    @csrf
-                    <input type="hidden" name="type" value="{{ $tab }}">
-                    
-                    <div class="space-y-4">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Nama {{ $currentTabName }} <span class="text-rose-500">*</span></label>
-                            <input type="text" name="name" required placeholder="Contoh nama {{ strtolower($currentTabName) }}..." class="w-full border-slate-300 rounded-lg text-xs py-2.5 px-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-2xs transition">
-                            <p class="text-[10px] text-slate-400 mt-1">Item ini akan langsung muncul pada pilihan dropdown formulir inspeksi harian.</p>
-                        </div>
-                    </div>
-                    
-                    <div class="mt-6 pt-4 border-t border-slate-200 flex justify-end space-x-2.5">
-                        <button type="button" @click="showAddModal = false" class="px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs font-bold hover:bg-slate-50 transition shadow-2xs">Batal</button>
-                        <button type="submit" class="px-5 py-2 bg-indigo-600 text-white rounded-lg text-xs font-bold flex items-center hover:bg-indigo-700 focus:ring-4 focus:ring-indigo-100 transition shadow-2xs">
-                            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> Simpan Data
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- ======================================================== -->
-        <!-- MODAL 2: EDIT DATA KAMUS                                  -->
-        <!-- ======================================================== -->
-        <div x-show="showEditModal" 
-             class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-sm p-4" 
-             style="display: none;"
-             x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" 
-             x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
-             x-cloak>
-            <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all flex flex-col border border-slate-200" 
-                 @click.away="showEditModal = false">
-                
-                <div class="flex justify-between items-center px-6 py-4 border-b border-slate-200 bg-slate-50">
-                    <div class="flex items-center space-x-2.5">
-                        <div class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
-                        </div>
-                        <div>
-                            <h3 class="text-slate-900 font-bold text-base leading-tight">Edit {{ $currentTabName }}</h3>
-                            <p class="text-xs text-slate-500">Perbarui definisi item dalam kamus</p>
-                        </div>
-                    </div>
-                    <button @click="showEditModal = false" class="text-slate-400 hover:text-slate-600 hover:bg-slate-100 p-1.5 rounded-lg transition-colors">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                    </button>
-                </div>
-
-                <form :action="`/master-inspections/${formData.id}`" method="POST" class="p-6">
-                    @csrf @method('PUT')
-                    
-                    <div class="space-y-4">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Nama {{ $currentTabName }} <span class="text-rose-500">*</span></label>
-                            <input type="text" name="name" x-model="formData.name" required class="w-full border-slate-300 rounded-lg text-xs py-2.5 px-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-2xs transition">
-                        </div>
-                    </div>
-                    
-                    <div class="mt-6 pt-4 border-t border-slate-200 flex justify-end space-x-2.5">
-                        <button type="button" @click="showEditModal = false" class="px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs font-bold hover:bg-slate-50 transition shadow-2xs">Batal</button>
-                        <button type="submit" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold flex items-center hover:bg-blue-700 focus:ring-4 focus:ring-blue-100 transition shadow-2xs">
-                            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> Simpan Perubahan
-                        </button>
-                    </div>
-                </form>
             </div>
         </div>
 

@@ -1,40 +1,11 @@
 <x-app-layout>
     <div x-data="{
-        showAddModal: false,
-        showEditModal: false,
         showDeleteModal: false,
         showImportModal: false,
         isUploading: false,
         showMoldsModal: false,
         moldsModalData: { part_code: '', name: '', current_stock: 0, min_stock: 2, mold_count: 0, total_slots: 0, molds: [] },
-        formData: { id: '', code: '', name: '', desc: '', stock: 0, min_stock: 2, max_shoot: 3000000, notes: '', mold_count: 0, total_slots: 0 },
-        imagePreview: null,
-
-        fileChosen(event) {
-            this.fileToDataUrl(event, src => this.imagePreview = src)
-        },
-        fileToDataUrl(event, callback) {
-            if (!event.target.files.length) return
-            let file = event.target.files[0], reader = new FileReader()
-            reader.readAsDataURL(file)
-            reader.onload = e => callback(e.target.result)
-        },
-        openEdit(part, usage) {
-            this.formData = {
-                id: part.id,
-                code: part.part_code || '',
-                name: part.name || '',
-                desc: part.description || part.name || '',
-                stock: part.current_stock ?? 0,
-                min_stock: part.min_stock ?? 2,
-                max_shoot: part.max_shoot || 3000000,
-                notes: part.item_notes || '',
-                mold_count: usage ? usage.mold_count : 0,
-                total_slots: usage ? usage.total_slots : 0
-            };
-            this.imagePreview = part.image_path ? '/storage/' + part.image_path : null;
-            this.showEditModal = true;
-        },
+        formData: { id: '', code: '', name: '' },
         openDelete(part) {
             this.formData = {
                 id: part.id,
@@ -47,7 +18,7 @@
             this.moldsModalData = payload;
             this.showMoldsModal = true;
         }
-    }" @keydown.escape.window="showAddModal = false; showEditModal = false; showDeleteModal = false; showImportModal = false; showMoldsModal = false">
+    }" @keydown.escape.window="showDeleteModal = false; if(!isUploading) showImportModal = false; showMoldsModal = false">
 
         <!-- Mission Control Page Header -->
         <div class="px-6 py-5 bg-white border-b border-slate-200">
@@ -85,10 +56,10 @@
                         </button>
                     </form>
                     
-                    <button @click="imagePreview = null; formData = { id: '', code: '', name: '', desc: '', stock: 0, min_stock: 2, max_shoot: 3000000, notes: '', mold_count: 0, total_slots: 0 }; showAddModal = true" class="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 focus:ring-4 focus:ring-blue-100 transition-all cursor-pointer whitespace-nowrap shrink-0">
+                    <a href="{{ route('master-parts.create') }}" class="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 focus:ring-4 focus:ring-blue-100 transition-all whitespace-nowrap shrink-0">
                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg> 
                         <span>Tambah Part</span>
-                    </button>
+                    </a>
                 </div>
             </div>
         </div>
@@ -274,20 +245,10 @@
                                         'total_slots' => $usage['total_slots'],
                                         'molds' => $usage['molds'],
                                     ];
-                                    $partPayload = [
+                                    $deletePartPayload = [
                                         'id' => $part->id,
                                         'part_code' => $part->part_code,
                                         'name' => $part->name,
-                                        'description' => $part->description,
-                                        'current_stock' => (int) $part->current_stock,
-                                        'min_stock' => $minStock,
-                                        'max_shoot' => (int) $part->max_shoot,
-                                        'item_notes' => $part->item_notes,
-                                        'image_path' => $part->image_path,
-                                    ];
-                                    $usageMeta = [
-                                        'mold_count' => $usage['mold_count'],
-                                        'total_slots' => $usage['total_slots'],
                                     ];
                                 @endphp
                                 <tr class="bg-white hover:bg-slate-50/80 transition-colors {{ $isCritical ? 'bg-rose-50/25' : '' }}">
@@ -376,10 +337,10 @@
                                     <!-- Action -->
                                     <td class="px-4 py-3 text-center">
                                         <div class="flex justify-center items-center space-x-1.5">
-                                            <button type="button" @click="openEdit(@js($partPayload), @js($usageMeta))" class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors border border-transparent hover:border-amber-200 cursor-pointer" title="Edit Part & Batas Min. Kritis">
+                                            <a href="{{ route('master-parts.edit', $part->id) }}" class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors border border-transparent hover:border-amber-200" title="Edit Part & Batas Min. Kritis">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
-                                            </button>
-                                            <button type="button" @click="openDelete(@js($partPayload))" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 cursor-pointer" title="Hapus Part">
+                                            </a>
+                                            <button type="button" @click="openDelete(@js($deletePartPayload))" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 cursor-pointer" title="Hapus Part">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                                             </button>
                                         </div>
@@ -426,197 +387,6 @@
                         {{ $parts->appends(request()->query())->links('pagination::tailwind') }}
                     </div>
                 </div>
-            </div>
-        </div>
-
-        <!-- ======================================================== -->
-        <!-- MODAL 1: TAMBAH PART BARU                                -->
-        <!-- ======================================================== -->
-        <div x-show="showAddModal" 
-             class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-sm p-4" 
-             style="display: none;"
-             x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" 
-             x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
-             x-cloak>
-            <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]" 
-                 @click.away="showAddModal = false"
-                 x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" 
-                 x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95">
-                
-                <div class="flex justify-between items-center px-6 py-4 border-b border-gray-200 bg-gray-50">
-                    <h3 class="text-gray-900 font-bold text-lg flex items-center">
-                        <svg class="w-5 h-5 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                        Tambah Master Part Baru
-                    </h3>
-                    <button @click="showAddModal = false" class="text-gray-400 hover:text-gray-600 hover:bg-gray-100 p-1.5 rounded-lg transition-colors">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                    </button>
-                </div>
-
-                <form action="{{ route('master-parts.store') }}" method="POST" enctype="multipart/form-data" class="flex-1 overflow-y-auto p-6">
-                    @csrf
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                        <div class="sm:col-span-1">
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Item No. / Part Code <span class="text-red-500">*</span></label>
-                            <input type="text" name="part_code" required placeholder="Contoh: AM01.0001.00" class="w-full font-mono border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 shadow-sm transition">
-                        </div>
-                        <div class="sm:col-span-1">
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Nama Part / Description <span class="text-red-500">*</span></label>
-                            <input type="text" name="name" required placeholder="Contoh: Neeple 1/2''" class="w-full border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 shadow-sm transition">
-                        </div>
-                        
-                        <div class="sm:col-span-1">
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Kuantitas Stok (Cumulative Qty) <span class="text-red-500">*</span></label>
-                            <input type="number" name="current_stock" required min="0" value="0" class="w-full tabular-nums border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 transition">
-                        </div>
-
-                        <div class="sm:col-span-1">
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Minimal Stok Kritis (Min. Stock) <span class="text-red-500">*</span></label>
-                            <input type="number" name="min_stock" required min="0" value="2" class="w-full tabular-nums border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 transition">
-                            <p class="mt-1 text-[11px] text-gray-500">Ambang batas stok kritis berdasarkan jumlah mold yang memakai part ini.</p>
-                        </div>
-
-                        <div class="sm:col-span-2">
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Max Shoot <span class="text-red-500">*</span></label>
-                            <input type="number" name="max_shoot" required min="0" value="3000000" class="w-full tabular-nums border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 transition">
-                        </div>
-
-                        <div class="sm:col-span-2">
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Deskripsi Lengkap (Opsional)</label>
-                            <input type="text" name="description" placeholder="Rincian spesifikasi..." class="w-full border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 shadow-sm transition">
-                        </div>
-                        
-                        <div class="sm:col-span-2">
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Item Notes / Keterangan (Opsional)</label>
-                            <textarea name="item_notes" rows="2" placeholder="Catatan tambahan spare part..." class="w-full border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 shadow-sm transition"></textarea>
-                        </div>
-                        
-                        <div class="sm:col-span-2">
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Foto Part (Opsional)</label>
-                            <div class="flex items-start space-x-4">
-                                <div class="flex-1">
-                                    <input type="file" name="image" id="fileUploadAdd" class="hidden" accept="image/*" @change="fileChosen">
-                                    <div class="relative rounded-lg shadow-sm">
-                                        <input type="text" readonly placeholder="Pilih foto part..." class="w-full border-gray-300 bg-gray-50 rounded-lg text-sm py-2 pl-3 pr-24 text-gray-500 focus:ring-0 cursor-not-allowed" :value="imagePreview ? 'Foto telah dipilih' : ''">
-                                        <button type="button" onclick="document.getElementById('fileUploadAdd').click()" class="absolute inset-y-0 right-0 px-4 text-sm font-medium text-white bg-slate-700 rounded-r-lg hover:bg-slate-800 focus:ring-4 focus:ring-slate-300">
-                                            Pilih File
-                                        </button>
-                                    </div>
-                                    <p class="mt-1 text-[11px] text-gray-500">Maks. 2MB. Format: JPG, PNG, WEBP.</p>
-                                </div>
-                                <div x-show="imagePreview" style="display: none;" class="shrink-0">
-                                    <img :src="imagePreview" class="h-16 w-20 object-cover rounded-lg border border-gray-200 shadow-sm">
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mt-8 pt-4 border-t border-gray-100 flex justify-end space-x-3">
-                        <button type="button" @click="showAddModal = false" class="px-5 py-2.5 bg-white border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 focus:ring-4 focus:ring-gray-100 transition shadow-sm">Batal</button>
-                        <button type="submit" class="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-bold flex items-center hover:bg-blue-700 focus:ring-4 focus:ring-blue-200 transition shadow-sm">
-                            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> Simpan Part
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- ======================================================== -->
-        <!-- MODAL 2: EDIT PART                                       -->
-        <!-- ======================================================== -->
-        <div x-show="showEditModal" 
-             class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-sm p-4" 
-             style="display: none;"
-             x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" 
-             x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
-             x-cloak>
-            <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]" 
-                 @click.away="showEditModal = false"
-                 x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" 
-                 x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95">
-                
-                <div class="flex justify-between items-center px-6 py-4 border-b border-gray-200 bg-gray-50">
-                    <h3 class="text-gray-900 font-bold text-lg flex items-center">
-                        <svg class="w-5 h-5 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                        Edit Data Master Part
-                    </h3>
-                    <button @click="showEditModal = false" class="text-gray-400 hover:text-gray-600 hover:bg-gray-100 p-1.5 rounded-lg transition-colors">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                    </button>
-                </div>
-
-                <form :action="`/master-parts/${formData.id}`" method="POST" enctype="multipart/form-data" class="flex-1 overflow-y-auto p-6">
-                    @csrf @method('PUT')
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                        <div class="sm:col-span-1">
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Item No. / Part Code <span class="text-red-500">*</span></label>
-                            <input type="text" name="part_code" x-model="formData.code" required class="w-full font-mono border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 shadow-sm transition">
-                        </div>
-                        <div class="sm:col-span-1">
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Nama Part / Description <span class="text-red-500">*</span></label>
-                            <input type="text" name="name" x-model="formData.name" required class="w-full border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 shadow-sm transition">
-                        </div>
-                        
-                        <div class="sm:col-span-1">
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Kuantitas Stok (Cumulative Qty) <span class="text-red-500">*</span></label>
-                            <input type="number" name="current_stock" x-model="formData.stock" required min="0" class="w-full tabular-nums border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 transition">
-                        </div>
-
-                        <div class="sm:col-span-1">
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Minimal Stok Kritis (Min. Stock) <span class="text-red-500">*</span></label>
-                            <input type="number" name="min_stock" x-model="formData.min_stock" required min="0" class="w-full tabular-nums border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 transition">
-                            <template x-if="formData.mold_count > 0">
-                                <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-blue-700 bg-blue-50 border border-blue-200 rounded-md px-2 py-1">
-                                    <span>Dipakai di <strong x-text="formData.mold_count"></strong> mold (<span x-text="formData.total_slots"></span> titik)</span>
-                                    <button type="button" @click="formData.min_stock = formData.mold_count" class="font-bold underline hover:text-blue-900 cursor-pointer shrink-0">
-                                        Set Min. = <span x-text="formData.mold_count"></span>
-                                    </button>
-                                </div>
-                            </template>
-                        </div>
-
-                        <div class="sm:col-span-2">
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Max Shoot <span class="text-red-500">*</span></label>
-                            <input type="number" name="max_shoot" x-model="formData.max_shoot" required min="0" class="w-full tabular-nums border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 transition">
-                        </div>
-
-                        <div class="sm:col-span-2">
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Deskripsi Lengkap</label>
-                            <input type="text" name="description" x-model="formData.desc" class="w-full border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 shadow-sm transition">
-                        </div>
-                        
-                        <div class="sm:col-span-2">
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Item Notes / Keterangan</label>
-                            <textarea name="item_notes" x-model="formData.notes" rows="2" class="w-full border-gray-300 rounded-lg text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 shadow-sm transition"></textarea>
-                        </div>
-                        
-                        <div class="sm:col-span-2">
-                            <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">Update Foto Part</label>
-                            <div class="flex items-start space-x-4">
-                                <div class="flex-1">
-                                    <input type="file" name="image" id="fileUploadEdit" class="hidden" accept="image/*" @change="fileChosen">
-                                    <div class="relative rounded-lg shadow-sm">
-                                        <input type="text" readonly placeholder="Pilih foto baru..." class="w-full border-gray-300 bg-gray-50 rounded-lg text-sm py-2 pl-3 pr-24 text-gray-500 focus:ring-0 cursor-not-allowed" :value="imagePreview ? 'Foto baru siap diupload' : ''">
-                                        <button type="button" onclick="document.getElementById('fileUploadEdit').click()" class="absolute inset-y-0 right-0 px-4 text-sm font-medium text-white bg-slate-700 rounded-r-lg hover:bg-slate-800 focus:ring-4 focus:ring-slate-300">
-                                            Pilih File
-                                        </button>
-                                    </div>
-                                    <p class="mt-1 text-[11px] text-gray-500">Abaikan jika tidak ingin mengganti foto part saat ini.</p>
-                                </div>
-                                <div x-show="imagePreview" style="display: none;" class="shrink-0">
-                                    <img :src="imagePreview" class="h-16 w-20 object-cover rounded-lg border border-gray-200 shadow-sm">
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mt-8 pt-4 border-t border-gray-100 flex justify-end space-x-3">
-                        <button type="button" @click="showEditModal = false" class="px-5 py-2.5 bg-white border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 focus:ring-4 focus:ring-gray-100 transition shadow-sm">Batal</button>
-                        <button type="submit" class="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-bold flex items-center hover:bg-blue-700 focus:ring-4 focus:ring-blue-200 transition shadow-sm">
-                            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path></svg> Simpan Perubahan
-                        </button>
-                    </div>
-                </form>
             </div>
         </div>
 

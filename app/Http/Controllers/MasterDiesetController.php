@@ -79,6 +79,34 @@ class MasterDiesetController extends Controller
         ));
     }
 
+    public function create(): View
+    {
+        $dieset = new MasterDieset(['status' => 'Active', 'total_shoot' => 0]);
+        $isEdit = false;
+        $monthOptions = MasterDieset::MONTH_NAMES;
+        $ownershipList = MasterDieset::whereNotNull('ownership')
+            ->where('ownership', '!=', '')
+            ->distinct()
+            ->orderBy('ownership')
+            ->pluck('ownership');
+
+        return view('admin.master-diesets.form', compact('dieset', 'isEdit', 'monthOptions', 'ownershipList'));
+    }
+
+    public function edit($id): View
+    {
+        $dieset = MasterDieset::findOrFail($id);
+        $isEdit = true;
+        $monthOptions = MasterDieset::MONTH_NAMES;
+        $ownershipList = MasterDieset::whereNotNull('ownership')
+            ->where('ownership', '!=', '')
+            ->distinct()
+            ->orderBy('ownership')
+            ->pluck('ownership');
+
+        return view('admin.master-diesets.form', compact('dieset', 'isEdit', 'monthOptions', 'ownershipList'));
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -121,8 +149,10 @@ class MasterDiesetController extends Controller
         return redirect()->route('master-diesets.index')->with('success', 'Data Master Mold berhasil ditambahkan!');
     }
 
-    public function update(Request $request, MasterDieset $masterDieset): RedirectResponse
+    public function update(Request $request, $id): RedirectResponse
     {
+        $masterDieset = MasterDieset::findOrFail($id);
+
         $validated = $request->validate([
             'kode_mold' => 'nullable|string|max:100',
             'name' => 'required|string|max:255',
@@ -156,8 +186,9 @@ class MasterDiesetController extends Controller
         return redirect()->route('master-diesets.index')->with('success', 'Data Master Mold berhasil diperbarui!');
     }
 
-    public function destroy(MasterDieset $masterDieset): RedirectResponse
+    public function destroy($id): RedirectResponse
     {
+        $masterDieset = MasterDieset::findOrFail($id);
         if ($masterDieset->parts()->count() > 0) {
             return redirect()->route('master-diesets.index')->with('error', 'Gagal! Mold tidak bisa dihapus karena memiliki item Parts.');
         }

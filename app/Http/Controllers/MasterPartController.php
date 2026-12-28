@@ -104,6 +104,35 @@ class MasterPartController extends Controller
         ));
     }
 
+    public function create(): View
+    {
+        $part = new MasterPart([
+            'current_stock' => 0,
+            'min_stock' => 2,
+            'max_shoot' => 3000000,
+        ]);
+        $isEdit = false;
+        $usageStats = ['mold_count' => 0, 'total_slots' => 0];
+
+        return view('admin.master-parts.form', compact('part', 'isEdit', 'usageStats'));
+    }
+
+    public function edit($id): View
+    {
+        $part = MasterPart::whereNull('dieset_id')->findOrFail($id);
+        $isEdit = true;
+
+        $installedRows = MasterPart::whereNotNull('dieset_id')
+            ->where('part_code', $part->part_code)
+            ->get(['dieset_id']);
+        $usageStats = [
+            'mold_count' => $installedRows->pluck('dieset_id')->unique()->count(),
+            'total_slots' => $installedRows->count(),
+        ];
+
+        return view('admin.master-parts.form', compact('part', 'isEdit', 'usageStats'));
+    }
+
     public function store(Request $request)
     {
         $request->validate([
@@ -136,7 +165,7 @@ class MasterPartController extends Controller
             'status' => 'active'
         ]);
 
-        return back()->with('success', 'Data Master Part berhasil ditambahkan!');
+        return redirect()->route('master-parts.index')->with('success', 'Data Master Part berhasil ditambahkan!');
     }
 
     public function update(Request $request, $id)
@@ -192,7 +221,7 @@ class MasterPartController extends Controller
             'image_path' => $imagePath,
         ]);
 
-        return back()->with('success', 'Data Master Part berhasil diperbarui!');
+        return redirect()->route('master-parts.index')->with('success', 'Data Master Part berhasil diperbarui!');
     }
 
     public function destroy($id)

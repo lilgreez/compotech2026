@@ -46,21 +46,45 @@ class MasterInspectionController extends Controller
         return view('admin.master-inspections.index', compact('inspections', 'tab', 'search', 'perPage', 'stats'));
     }
 
+    public function create(Request $request): View
+    {
+        $tab = $request->query('tab', 'kerusakan');
+        if (!in_array($tab, ['kerusakan', 'tindakan', 'alasan'], true)) {
+            $tab = 'kerusakan';
+        }
+        $inspection = new MasterInspection(['type' => $tab, 'status' => 'active']);
+        $isEdit = false;
+
+        return view('admin.master-inspections.form', compact('inspection', 'isEdit', 'tab'));
+    }
+
+    public function edit($id): View
+    {
+        $inspection = MasterInspection::findOrFail($id);
+        $isEdit = true;
+        $tab = $inspection->type ?: 'kerusakan';
+
+        return view('admin.master-inspections.form', compact('inspection', 'isEdit', 'tab'));
+    }
+
     public function store(Request $request)
     {
         $request->validate([
             'name' => 'required|string|max:255',
             'type' => 'required|in:kerusakan,tindakan,alasan',
+            'description' => 'nullable|string|max:500',
         ]);
 
         MasterInspection::create([
-            'name' => $request->name,
+            'name' => trim($request->name),
             'type' => $request->type,
+            'description' => $request->description ? trim($request->description) : null,
             'part_id' => null, // Global master data
-            'status' => 'active'
+            'status' => 'active',
         ]);
 
-        return back()->with('success', 'Data berhasil ditambahkan!');
+        return redirect()->route('master-inspections.index', ['tab' => $request->type])
+            ->with('success', 'Data Master Inspection berhasil ditambahkan!');
     }
 
     public function update(Request $request, $id)
@@ -69,13 +93,19 @@ class MasterInspectionController extends Controller
 
         $request->validate([
             'name' => 'required|string|max:255',
+            'type' => 'nullable|in:kerusakan,tindakan,alasan',
+            'description' => 'nullable|string|max:500',
         ]);
 
+        $newType = $request->input('type') ?: $inspection->type;
         $inspection->update([
-            'name' => $request->name
+            'name' => trim($request->name),
+            'type' => $newType,
+            'description' => $request->description ? trim($request->description) : null,
         ]);
 
-        return back()->with('success', 'Data berhasil diperbarui!');
+        return redirect()->route('master-inspections.index', ['tab' => $newType])
+            ->with('success', 'Data Master Inspection berhasil diperbarui!');
     }
 
     public function destroy($id)
