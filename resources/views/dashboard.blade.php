@@ -72,73 +72,127 @@
             </div>
         </div>
 
-        <!-- Persistent Critical Stock & Procurement Status Notification Banner (Hilang otomatis hanya jika seluruh stok sudah diperbarui > 2 pcs di Moldshop) -->
+        <!-- Persistent Critical Stock & Procurement Status Notification Banner -->
         <div
             x-show="lowStockTotal > 0"
             x-cloak
             style="display: none;"
-            class="bg-white rounded-xl border border-red-200 px-5 py-4 shadow-sm"
+            class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden"
         >
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <!-- Top Row: Title, Summary & Action Toolbar -->
+            <div class="px-6 py-4 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
                 <div class="flex items-start gap-3.5 min-w-0">
-                    <div class="p-2.5 bg-red-50 text-red-600 border border-red-200 rounded-lg shrink-0 mt-0.5">
+                    <div class="w-10 h-10 bg-red-50 text-red-600 border border-red-200 rounded-lg flex items-center justify-center shrink-0 mt-0.5">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
                         </svg>
                     </div>
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
-                            <h2 class="text-sm font-bold text-gray-900">
+                            <h2 class="text-sm font-bold text-gray-900 tracking-tight">
                                 Notifikasi Stok Spare Part Kritis
                             </h2>
-                            <span class="px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-bold tabular-nums">
-                                <span x-text="formatNumber(lowStockTotal)"></span> Item Kritis (&le; 2 unit)
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 text-[11px] font-bold font-mono tabular-nums">
+                                <span x-text="formatNumber(lowStockTotal)"></span>&nbsp;Item Kritis (&le; 2 unit)
                             </span>
                         </div>
-                        <p class="text-xs text-gray-600 mt-1">
-                            Pengingat ini tetap tampil di Dashboard hingga seluruh stok kritis diperbarui di Moldshop (&gt; 2 unit). Update status pengadaan saat ini:
+                        <p class="text-xs text-gray-500 mt-1">
+                            Pengingat ini tetap tampil di Dashboard hingga seluruh stok kritis diperbarui di Moldshop (&gt; 2 unit).
                         </p>
-                        <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold tabular-nums">
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200">
-                                Belum Diorder: <strong x-text="formatNumber(unhandledCount)"></strong>
-                            </span>
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
-                                Requested (Menunggu PO): <strong x-text="formatNumber(procurementSummary.requested)"></strong>
-                            </span>
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-                                Ordered (Proses PO): <strong x-text="formatNumber(procurementSummary.ordered)"></strong>
-                            </span>
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                Diterima (14hr): <strong x-text="formatNumber(procurementSummary.received_recent)"></strong>
-                            </span>
-                        </div>
                     </div>
                 </div>
 
                 <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
                     <button
                         type="button"
-                        @click="openModalManual('critical')"
-                        class="h-9 px-3 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                        @click.stop="openModalManual('critical')"
+                        class="h-9 px-3.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition cursor-pointer inline-flex items-center justify-center whitespace-nowrap shrink-0"
                     >
                         Tindak Lanjuti
                     </button>
                     <button
                         type="button"
-                        @click="openModalManual('procurement')"
-                        class="h-9 px-3 bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                        @click.stop="openModalManual('procurement')"
+                        class="h-9 px-3.5 bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold transition cursor-pointer inline-flex items-center justify-center whitespace-nowrap shrink-0"
                     >
                         Status Pengadaan
                     </button>
                     <button
                         type="button"
-                        @click="showEmailPreviewModal = true"
-                        class="h-9 px-3 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 rounded-lg text-xs font-semibold transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+                        @click.stop="showEmailPreviewModal = true"
+                        class="h-9 px-3.5 bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold transition cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
                     >
-                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                        <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
                         <span>Info &amp; Preview Email</span>
                     </button>
                 </div>
+            </div>
+
+            <!-- Bottom Row: 4-Column Symmetrical Procurement Status Strip -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 border-t border-gray-200 bg-slate-50/70 divide-y lg:divide-y-0 sm:divide-x divide-gray-200">
+                <button
+                    type="button"
+                    @click.stop="openModalManual('critical')"
+                    class="px-5 py-3 text-left hover:bg-white transition cursor-pointer flex items-center justify-between gap-2"
+                >
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full bg-red-500 shrink-0"></span>
+                        <span class="text-xs font-medium text-gray-600 truncate">Belum Diorder</span>
+                    </div>
+                    <span
+                        class="text-sm font-bold font-mono tabular-nums shrink-0"
+                        :class="unhandledCount > 0 ? 'text-red-600' : 'text-gray-900'"
+                        x-text="formatNumber(unhandledCount)"
+                    ></span>
+                </button>
+
+                <button
+                    type="button"
+                    @click.stop="openModalManual('procurement')"
+                    class="px-5 py-3 text-left hover:bg-white transition cursor-pointer flex items-center justify-between gap-2"
+                >
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                        <span class="text-xs font-medium text-gray-600 truncate">Requested (Menunggu PO)</span>
+                    </div>
+                    <span
+                        class="text-sm font-bold font-mono tabular-nums shrink-0"
+                        :class="procurementSummary.requested > 0 ? 'text-amber-700' : 'text-gray-900'"
+                        x-text="formatNumber(procurementSummary.requested)"
+                    ></span>
+                </button>
+
+                <button
+                    type="button"
+                    @click.stop="openModalManual('procurement')"
+                    class="px-5 py-3 text-left hover:bg-white transition cursor-pointer flex items-center justify-between gap-2"
+                >
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full bg-blue-500 shrink-0"></span>
+                        <span class="text-xs font-medium text-gray-600 truncate">Ordered (Proses PO)</span>
+                    </div>
+                    <span
+                        class="text-sm font-bold font-mono tabular-nums shrink-0"
+                        :class="procurementSummary.ordered > 0 ? 'text-blue-700' : 'text-gray-900'"
+                        x-text="formatNumber(procurementSummary.ordered)"
+                    ></span>
+                </button>
+
+                <button
+                    type="button"
+                    @click.stop="openModalManual('procurement')"
+                    class="px-5 py-3 text-left hover:bg-white transition cursor-pointer flex items-center justify-between gap-2"
+                >
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                        <span class="text-xs font-medium text-gray-600 truncate">Diterima (14hr)</span>
+                    </div>
+                    <span
+                        class="text-sm font-bold font-mono tabular-nums shrink-0"
+                        :class="procurementSummary.received_recent > 0 ? 'text-emerald-700' : 'text-gray-900'"
+                        x-text="formatNumber(procurementSummary.received_recent)"
+                    ></span>
+                </button>
             </div>
         </div>
 
